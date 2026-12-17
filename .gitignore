@@ -8,3 +8,27 @@ wheels/
 
 # Virtual environments
 .venv
+
+# Tool caches
+.ruff_cache/
+.pytest_cache/
+.coverage
+htmlcov/
+node_modules/
+
+# Secrets and personal environment
+.env
+.env.*
+!.env.example
+
+# Claude Code: personal settings stay local
+.claude/settings.local.json
+CLAUDE.local.md
+
+# Library Skills symlinks point into .venv (Python-version specific);
+# scripts/setup-dev.sh recreates them
+.agents/
+.claude/skills/fastapi
+
+# Playwright CLI output (may contain credentials)
+.playwright-cli/
