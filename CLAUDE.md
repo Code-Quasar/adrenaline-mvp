@@ -1,5 +1,25 @@
 # Adrenaline
 
+Adrenaline is an intelligent advertising platform that takes a merchant from
+having a product to advertising it profitably: creative studio, media buyer,
+analyst and controlled automation in one product, powered by the shared
+Adrenaline Engine.
+
+## Product context
+
+Read before product, architecture or Studio work:
+
+- `docs/product.md`: what Adrenaline is, its capabilities, the Engine, product
+  and experience principles.
+- `docs/studio.md`: what Studio does and its creative principles.
+- `docs/engineering-principles.md`: rules every implementation must follow.
+
+Implementation must respect these documents. When a task would conflict with
+them, or would settle product scope or overall architecture, raise it rather
+than deciding silently.
+
+## Development environment
+
 Shared Claude Code setup lives in this repo: run `scripts/setup-dev.sh` once,
 then `scripts/check-dev.sh` to verify. See `docs/development-setup.md`.
 
