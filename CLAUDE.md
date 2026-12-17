@@ -14,6 +14,10 @@ Read before product, architecture or Studio work:
 - `docs/studio.md`: what Studio does and its creative principles.
 - `docs/engineering-principles.md`: rules every implementation must follow.
 
+`skills/` holds the application's professional creative intelligence (the
+advertising expertise the product draws on). It is separate from the
+development skills in `.claude/skills/`; see `skills/README.md`.
+
 Implementation must respect these documents. When a task would conflict with
 them, or would settle product scope or overall architecture, raise it rather
 than deciding silently.
