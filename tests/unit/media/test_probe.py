@@ -1,0 +1,35 @@
+from pathlib import Path
+
+import pytest
+
+from adrenaline.media.probe import ClipExpectation, check_clip, parse_probe, probe
+from tests.media import ffmpeg_available, make_clip
+
+needs_ffmpeg = pytest.mark.skipif(not ffmpeg_available(), reason="needs ffmpeg and ffprobe")
+
+
+@needs_ffmpeg
+async def test_probe_reads_a_real_clip(tmp_path: Path) -> None:
+    facts = await probe(make_clip(tmp_path / "c.mp4", seconds=3, width=360, height=640))
+    assert (facts.width, facts.height) == (360, 640)
+    assert facts.has_audio
+    assert facts.fps == 24
+    assert abs(facts.duration_s - 3) < 0.2
+    assert check_clip(facts, ClipExpectation(duration_s=3, aspect_ratio="9:16", audio=True)) == []
+
+
+@needs_ffmpeg
+async def test_problems_are_reported_not_hidden(tmp_path: Path) -> None:
+    clip = make_clip(tmp_path / "c.mp4", seconds=2, width=640, height=360, audio=False)
+    issues = check_clip(
+        await probe(clip), ClipExpectation(duration_s=6, aspect_ratio="9:16", audio=True)
+    )
+    assert len(issues) == 3
+    assert any("duration" in i for i in issues)
+    assert any("9:16" in i for i in issues)
+    assert "no audio stream" in issues
+
+
+def test_parse_rejects_files_without_video() -> None:
+    with pytest.raises(RuntimeError, match="no video"):
+        parse_probe({"streams": [{"codec_type": "audio"}], "format": {"duration": "1"}})

@@ -69,6 +69,44 @@ setup includes `example-skills` (anthropics/skills) or the claude.ai-synced
 Claude Code's built-in `/simplify` also overlaps with pr-review-toolkit's
 code-simplifier agent.
 
+## Running the application code
+
+Configuration comes from environment variables or a local `.env`; copy
+`.env.example` and fill in what you need. Only `ADRENALINE_DATABASE_URL` is
+required; without a Gemini key the provider is simply not built.
+
+For a local database without Docker or sudo, `scripts/dev-db.sh start` creates
+and starts one in `var/postgres` that matches `.env.example`. Stop it with
+`scripts/dev-db.sh stop`.
+
+```bash
+uv run alembic upgrade head   # migrate the database in ADRENALINE_DATABASE_URL
+uv run ruff check && uv run ruff format --check && uv run pyright
+uv run pytest                 # never calls paid APIs
+```
+
+Integration tests need PostgreSQL. They use `ADRENALINE_TEST_DATABASE_URL` when
+set (the role must be allowed to create databases); otherwise they start a
+throwaway server from local PostgreSQL binaries (`initdb`, `pg_ctl`, e.g.
+`sudo apt install postgresql` or `brew install postgresql`), so no running
+server or Docker is needed. Without either, they are skipped with a reason.
+
+Tests marked `live` call real provider APIs and may cost money; they are
+excluded by default and run only with `uv run pytest -m live`.
+
+To generate a clip by hand (needs `GEMINI_API_KEY`, a migrated database and
+ffmpeg; costs money):
+
+```bash
+uv run python -m adrenaline.lab omni "PROMPT" --duration 6 --resolution 720p
+```
+
+It prints the estimate and asks before sending. Add `--image` or
+`--first-frame` for image inputs, and see `--help` for the rest. Every attempt
+is recorded in `generation_attempts`, and the video is saved under
+`ADRENALINE_MEDIA_ROOT`. If the command is interrupted, continue with
+`python -m adrenaline.lab resume ATTEMPT_ID`.
+
 ## Personal, never committed
 
 `.claude/settings.local.json`, `CLAUDE.local.md`, `.env` and `.env.*`

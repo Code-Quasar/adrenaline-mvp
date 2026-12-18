@@ -5,13 +5,16 @@ description = "Add your description here"
 readme = "README.md"
 requires-python = ">=3.15.3"
 dependencies = [
+    "alembic>=1.20.1",
     "fastapi[standard-no-fastapi-cloud-cli]>=0.168.3",
     "google-genai>=3.11.1",
     "httpx>=0.29.0",
     "pillow>=13.0.0",
+    "psycopg[binary]>=3.3.10",
     "pydantic>=2.14.4",
     "pydantic-settings>=2.16.4",
     "pyyaml>=6.0.5",
+    "sqlalchemy[asyncio]>=2.1.10",
 ]
 
 [project.scripts]
@@ -29,3 +32,29 @@ dev = [
     "pytest-cov>=7.1.0",
     "ruff>=0.17.8",
 ]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
+addopts = ["--strict-markers", "-m", "not live"]
+markers = [
+    "integration: needs PostgreSQL (ADRENALINE_TEST_DATABASE_URL or local PostgreSQL binaries)",
+    "live: calls real provider APIs and may cost money; run explicitly with -m live",
+]
+filterwarnings = ["error"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py315"
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "UP", "B", "SIM", "RUF", "ASYNC", "PT", "S"]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**" = ["S101", "S603", "S607"]
+"tests/postgres.py" = ["S603"]
+
+[tool.pyright]
+include = ["src", "tests"]
+typeCheckingMode = "strict"

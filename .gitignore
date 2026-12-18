@@ -16,6 +16,9 @@ wheels/
 htmlcov/
 node_modules/
 
+# Local media written by LocalMediaStore
+var/
+
 # Secrets and personal environment
 .env
 .env.*
