@@ -30,6 +30,7 @@ async def test_migrations_match_models_and_reverse_cleanly(empty_database: str) 
                 "memberships",
                 "brands",
                 "generation_attempts",
+                "attempt_events",
             }
 
         await migrate.downgrade(engine, "base")

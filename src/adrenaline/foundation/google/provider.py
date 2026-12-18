@@ -1,33 +1,71 @@
-"""The Google provider: authenticated clients shared by every Gemini adapter.
+"""The Google provider: Gemini platform clients in our own GCP project.
 
-Two clients share one API key:
+Models are called through the Gemini platform (`enterprise=True`), billed to
+the project's Cloud Billing account, with Google Cloud credentials rather
+than an AI Studio API key. Two clients share those credentials:
 
-- `client` keeps the SDK's default retries, for reasoning, analysis, status
-  polls and downloads, where a repeated request costs little or nothing.
+- `client` keeps the SDK's default retries, for reasoning, analysis and
+  status polls, where a repeated request costs little or nothing.
 - `billable_client` never retries. The SDK otherwise resends a failed
   `interactions.create` up to four times on 408/409/429/5xx and on connection
   errors. For paid media generation that can start duplicate jobs, so
   retrying those calls is decided by the production executor alone.
 """
 
+from pathlib import Path
+from typing import cast
+
+import google.auth
 from google import genai
+from google.auth.credentials import Credentials
 from google.genai import types
 from google.genai.client import AsyncClient
-from pydantic import SecretStr
+from google.oauth2 import service_account
+
+from adrenaline.foundation.google.storage import CloudStorage
+
+_SCOPES = ["https://www.googleapis.com/auth/cloud-platform"]
+
+
+def load_credentials(credentials_file: Path | None) -> Credentials:
+    """A service-account file when given, otherwise Application Default Credentials."""
+    if credentials_file is not None:
+        return service_account.Credentials.from_service_account_file(  # pyright: ignore[reportUnknownMemberType]
+            str(credentials_file), scopes=_SCOPES
+        )
+    found = google.auth.default(scopes=_SCOPES)  # pyright: ignore[reportUnknownMemberType, reportUnknownVariableType]
+    return cast(Credentials, found[0])
 
 
 class GoogleProvider:
     name = "google"
 
-    def __init__(self, api_key: SecretStr, *, timeout_ms: int) -> None:
-        key = api_key.get_secret_value()
-        self._client = genai.Client(api_key=key, http_options=types.HttpOptions(timeout=timeout_ms))
-        self._billable = genai.Client(
-            api_key=key,
-            http_options=types.HttpOptions(
-                timeout=timeout_ms,
-                retry_options=types.HttpRetryOptions(attempts=1),
-            ),
+    def __init__(
+        self,
+        *,
+        project: str,
+        location: str,
+        bucket: str,
+        credentials: Credentials,
+        timeout_ms: int,
+        base_url: str | None = None,
+        storage_endpoint: str | None = None,
+    ) -> None:
+        def client(retry: types.HttpRetryOptions | None) -> genai.Client:
+            return genai.Client(
+                enterprise=True,
+                project=project,
+                location=location,
+                credentials=credentials,
+                http_options=types.HttpOptions(
+                    timeout=timeout_ms, base_url=base_url, retry_options=retry
+                ),
+            )
+
+        self._client = client(None)
+        self._billable = client(types.HttpRetryOptions(attempts=1))
+        self.storage = CloudStorage(
+            bucket, project=project, credentials=credentials, endpoint=storage_endpoint
         )
 
     @property
@@ -43,6 +81,7 @@ class GoogleProvider:
         await self._billable.aio.aclose()
         self._client.close()
         self._billable.close()
+        self.storage.close()
 
     def __repr__(self) -> str:
         return "GoogleProvider()"

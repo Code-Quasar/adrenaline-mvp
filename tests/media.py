@@ -19,3 +19,10 @@ def make_clip(path: Path, *, seconds: float, width: int, height: int, audio: boo
     command += ["-shortest", str(path)]
     subprocess.run(command, check=True, capture_output=True)
     return path
+
+
+def make_image(path: Path, *, width: int, height: int) -> Path:
+    command = ["ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i"]
+    command += [f"testsrc=size={width}x{height}", "-frames:v", "1", str(path)]
+    subprocess.run(command, check=True, capture_output=True)
+    return path

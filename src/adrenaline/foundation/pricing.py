@@ -15,6 +15,7 @@ from pathlib import Path
 import yaml
 from pydantic import BaseModel, ConfigDict, Field, HttpUrl
 
+from adrenaline.core import trace
 from adrenaline.foundation.catalog import ImageLimits, ModelCatalog, ModelSpec, VideoLimits
 
 _MILLION = Decimal(1_000_000)
@@ -93,6 +94,10 @@ class PricingCatalog:
         text = resources.files(__package__).joinpath("pricing.yaml").read_text(encoding="utf-8")
         return cls.from_yaml(text, catalog)
 
+    @property
+    def entries(self) -> tuple[PriceEntry, ...]:
+        return tuple(self._entries)
+
     def price(self, model_id: str, unit: BillingUnit, on: date) -> PriceEntry:
         for entry in self._entries:
             if entry.model_id == model_id and entry.unit == unit and entry.effective_from <= on:
@@ -109,7 +114,25 @@ class PricingCatalog:
             price = self.price(model_id, unit, on)
             usd = (price.usd_per_million * quantity / _MILLION).quantize(_MICRO_USD, ROUND_HALF_UP)
             lines.append(CostLine(price=price, quantity=quantity, usd=usd))
-        return Cost(tuple(lines))
+        cost = Cost(tuple(lines))
+        trace.event(
+            "pricing",
+            "cost",
+            model=model_id,
+            on=on,
+            usd=cost.usd,
+            lines=[
+                {
+                    "unit": line.price.unit,
+                    "quantity": line.quantity,
+                    "usd_per_million": line.price.usd_per_million,
+                    "usd": line.usd,
+                }
+                for line in lines
+            ],
+            price_versions=cost.price_versions,
+        )
+        return cost
 
 
 def video_output_usage(spec: ModelSpec, seconds: int, resolution: str) -> dict[BillingUnit, int]:

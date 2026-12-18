@@ -14,6 +14,8 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Protocol
 
+from adrenaline.core import trace
+
 _KEY = re.compile(r"^[a-z0-9][a-z0-9._-]*(/[a-z0-9][a-z0-9._-]*)*$")
 _CHUNK = 1024 * 1024
 
@@ -57,10 +59,16 @@ class LocalMediaStore:
         self._root = root.resolve()
 
     async def put_file(self, key: str, source: Path) -> StoredObject:
-        return await asyncio.to_thread(self._put_file, validate_key(key), source)
+        with trace.step("store", "save file", key=key) as out:
+            stored = await asyncio.to_thread(self._put_file, validate_key(key), source)
+            out.update(path=self._root / key, bytes=stored.size, sha256=stored.sha256)
+        return stored
 
     async def put_bytes(self, key: str, data: bytes) -> StoredObject:
-        return await asyncio.to_thread(self._put_bytes, validate_key(key), data)
+        with trace.step("store", "save bytes", key=key) as out:
+            stored = await asyncio.to_thread(self._put_bytes, validate_key(key), data)
+            out.update(path=self._root / key, bytes=stored.size, sha256=stored.sha256)
+        return stored
 
     async def read_bytes(self, key: str) -> bytes:
         path = self._path(key)

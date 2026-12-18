@@ -7,6 +7,7 @@ requires-python = ">=3.15.3"
 dependencies = [
     "alembic>=1.20.1",
     "fastapi[standard-no-fastapi-cloud-cli]>=0.168.3",
+    "google-cloud-storage>=3",
     "google-genai>=3.11.1",
     "httpx>=0.29.0",
     "pillow>=13.0.0",
@@ -52,9 +53,11 @@ target-version = "py315"
 select = ["E", "F", "W", "I", "UP", "B", "SIM", "RUF", "ASYNC", "PT", "S"]
 
 [tool.ruff.lint.per-file-ignores]
-"tests/**" = ["S101", "S603", "S607"]
+"tests/**" = ["S101", "S106", "S603", "S607"]  # S106: fake tokens
 "tests/postgres.py" = ["S603"]
 
 [tool.pyright]
 include = ["src", "tests"]
 typeCheckingMode = "strict"
+venvPath = "."
+venv = ".venv"

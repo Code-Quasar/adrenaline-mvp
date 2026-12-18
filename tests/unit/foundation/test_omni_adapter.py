@@ -8,19 +8,13 @@ from http.server import BaseHTTPRequestHandler, HTTPServer
 from typing import Any
 
 import pytest
-from pydantic import SecretStr
 
 from adrenaline.foundation.errors import OutcomeUnknownError
-from adrenaline.foundation.google.omni import (
-    ImageInput,
-    JobState,
-    OmniAdapter,
-    OmniRequest,
-    file_name,
-)
-from adrenaline.foundation.google.provider import GoogleProvider
+from adrenaline.foundation.google.interactions import ImageInput
+from adrenaline.foundation.google.omni import JobState, OmniAdapter, OmniRequest
+from tests.google_stub import stub_provider
 
-VIDEO_URI = "https://generativelanguage.googleapis.com/v1beta/files/abc123:download?alt=media"
+VIDEO_URI = "gs://test-bucket/lab/outputs/ws/attempt/sample_0.mp4"
 
 
 def interaction(status: str, *, video: bool = False) -> dict[str, Any]:
@@ -83,7 +77,7 @@ def api(monkeypatch: pytest.MonkeyPatch) -> Iterator[Api]:
 
 
 def adapter() -> OmniAdapter:
-    return OmniAdapter(GoogleProvider(SecretStr("test-key-not-real"), timeout_ms=5_000))
+    return OmniAdapter(stub_provider())
 
 
 REQUEST = OmniRequest(
@@ -99,7 +93,11 @@ REQUEST = OmniRequest(
 
 async def test_submit_sends_the_compiled_request(api: Api) -> None:
     snapshot = await adapter().submit(
-        REQUEST, {"h1": "https://files/ref"}, background=True, timeout_s=10
+        REQUEST,
+        {"h1": "gs://test-bucket/lab/inputs/h1.png"},
+        output_key="ws/attempt",
+        background=True,
+        timeout_s=10,
     )
     assert snapshot.job_id == "v1_job"
     assert snapshot.state is JobState.RUNNING
@@ -110,6 +108,7 @@ async def test_submit_sends_the_compiled_request(api: Api) -> None:
     assert sent["response_format"] == {
         "type": "video",
         "delivery": "uri",
+        "gcs_uri": "gs://test-bucket/lab/outputs/ws/attempt/",
         "aspect_ratio": "9:16",
         "duration": "6s",
         "resolution": "720p",
@@ -118,14 +117,16 @@ async def test_submit_sends_the_compiled_request(api: Api) -> None:
     (turn,) = sent["input"]
     assert turn["type"] == "user_input"
     assert [part["type"] for part in turn["content"]] == ["image", "text"]
-    assert turn["content"][0]["uri"] == "https://files/ref"
+    assert turn["content"][0]["uri"] == "gs://test-bucket/lab/inputs/h1.png"
 
 
 async def test_ambiguous_submit_is_not_resent(api: Api) -> None:
     api.create_status = 500
     api.create_body = {"error": {"code": 500, "message": "stubbed"}}
     with pytest.raises(OutcomeUnknownError):
-        await adapter().submit(REQUEST, {"h1": "u"}, background=True, timeout_s=10)
+        await adapter().submit(
+            REQUEST, {"h1": "u"}, output_key="ws/a", background=True, timeout_s=10
+        )
     assert api.creates == 1
 
 
@@ -152,16 +153,3 @@ async def test_poll_reads_video_and_usage(api: Api) -> None:
 async def test_provider_statuses_map_to_job_states(api: Api, status: str, state: JobState) -> None:
     api.get_bodies = [interaction(status)]
     assert (await adapter().poll("v1_job")).state is state
-
-
-@pytest.mark.parametrize(
-    "uri",
-    [
-        VIDEO_URI,
-        "https://generativelanguage.googleapis.com/v1beta/files/abc123",
-        "http://127.0.0.1:9/v1beta/files/abc123:download?alt=media",
-        "files/abc123",
-    ],
-)
-def test_file_name_from_any_uri_form(uri: str) -> None:
-    assert file_name(uri) == "files/abc123"

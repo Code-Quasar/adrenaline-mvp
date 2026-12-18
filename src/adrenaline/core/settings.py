@@ -5,6 +5,7 @@ unless code explicitly calls `get_secret_value()`. Only the composition root
 and provider construction should do that.
 """
 
+from decimal import Decimal
 from pathlib import Path
 from typing import Literal
 
@@ -20,6 +21,7 @@ class Settings(BaseSettings):
         env_file=".env",
         extra="ignore",
         frozen=True,
+        validate_by_name=True,
     )
 
     environment: Literal["development", "test", "production"] = "development"
@@ -28,13 +30,27 @@ class Settings(BaseSettings):
     database_url: SecretStr = Field(
         description=f"SQLAlchemy URL; must start with {_DATABASE_SCHEME}",
     )
-    gemini_api_key: SecretStr | None = Field(
+    # Google models run on the Gemini platform in our own GCP project (not AI
+    # Studio). Credentials come from a service-account file or, when unset,
+    # Application Default Credentials (`gcloud auth application-default login`).
+    gcp_project: str | None = Field(
         default=None,
-        validation_alias=AliasChoices("ADRENALINE_GEMINI_API_KEY", "GEMINI_API_KEY"),
+        validation_alias=AliasChoices("ADRENALINE_GCP_PROJECT", "GOOGLE_CLOUD_PROJECT"),
     )
+    gcp_location: str = "global"
+    gcp_credentials_file: Path | None = Field(
+        default=None,
+        validation_alias=AliasChoices(
+            "ADRENALINE_GCP_CREDENTIALS_FILE", "GOOGLE_APPLICATION_CREDENTIALS"
+        ),
+    )
+    # Where model inputs and outputs are exchanged with Google: gs://bucket[/prefix]
+    gcp_bucket: str | None = None
     model_request_timeout_ms: int = Field(default=120_000, gt=0)
 
     media_root: Path = Path("var/media")
+    # Most one console generation may cost; the server refuses anything above it.
+    console_max_usd: Decimal = Field(default=Decimal("2.00"), gt=0)
     skills_root: Path = Path("skills")
 
     @field_validator("database_url")
@@ -44,7 +60,13 @@ class Settings(BaseSettings):
             raise ValueError(f"database_url must start with {_DATABASE_SCHEME}")
         return value
 
+    @field_validator("gcp_bucket")
+    @classmethod
+    def _require_gs_uri(cls, value: str | None) -> str | None:
+        if value is not None and not value.startswith("gs://"):
+            raise ValueError("gcp_bucket must look like gs://bucket or gs://bucket/prefix")
+        return value.rstrip("/") if value else value
+
     def secret_values(self) -> list[str]:
         """Every configured secret, for log redaction."""
-        secrets = [self.database_url, self.gemini_api_key]
-        return [s.get_secret_value() for s in secrets if s is not None]
+        return [self.database_url.get_secret_value()]

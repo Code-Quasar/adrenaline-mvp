@@ -22,6 +22,16 @@ ALLOWED: dict[str, set[str]] = {
     "bootstrap": {"core", "db", "foundation", "assets", "tenancy", "intelligence"},
     # Developer tools sit at the edge, like an HTTP router: wiring only.
     "lab": {"core", "db", "foundation", "generation", "production", "tenancy", "bootstrap"},
+    "api": {
+        "core",
+        "db",
+        "foundation",
+        "generation",
+        "production",
+        "tenancy",
+        "bootstrap",
+        "assets",
+    },
 }
 # The table registry and migrations exist to see every module's tables.
 REGISTRY_MODULES = ("adrenaline.db.models", "adrenaline.db.migrations")

@@ -2,8 +2,15 @@ from pathlib import Path
 
 import pytest
 
-from adrenaline.media.probe import ClipExpectation, check_clip, parse_probe, probe
-from tests.media import ffmpeg_available, make_clip
+from adrenaline.media.probe import (
+    ClipExpectation,
+    check_clip,
+    check_image,
+    parse_probe,
+    probe,
+    probe_image,
+)
+from tests.media import ffmpeg_available, make_clip, make_image
 
 needs_ffmpeg = pytest.mark.skipif(not ffmpeg_available(), reason="needs ffmpeg and ffprobe")
 
@@ -33,3 +40,12 @@ async def test_problems_are_reported_not_hidden(tmp_path: Path) -> None:
 def test_parse_rejects_files_without_video() -> None:
     with pytest.raises(RuntimeError, match="no video"):
         parse_probe({"streams": [{"codec_type": "audio"}], "format": {"duration": "1"}})
+
+
+@needs_ffmpeg
+async def test_image_aspect_allows_model_rounding(tmp_path: Path) -> None:
+    # Nano Banana's 9:16 at 1K is 768x1376, not exactly 9:16.
+    facts = await probe_image(make_image(tmp_path / "k.png", width=768, height=1376))
+    assert (facts.width, facts.height, facts.codec) == (768, 1376, "png")
+    assert check_image(facts, "9:16") == []
+    assert check_image(facts, "16:9") == ["image 768x1376 is not 16:9"]

@@ -6,27 +6,20 @@ only documented role phrasing. The compiled request is plain data, stored
 with every attempt, and fingerprinted so identical work can be recognised.
 """
 
-import hashlib
-import mimetypes
 from pathlib import Path
-from typing import Annotated, Literal
 
-from pydantic import BaseModel, ConfigDict, StringConstraints
-
+from adrenaline.core import trace
 from adrenaline.foundation.catalog import ModelSpec, VideoLimits
-from adrenaline.foundation.google.omni import ImageInput, OmniRequest
+from adrenaline.foundation.google.interactions import ImageInput
+from adrenaline.foundation.google.omni import OmniRequest
+from adrenaline.generation.inputs import BriefRejectedError, FrozenBrief, Prompt, image_input
 
 COMPILER_VERSION = "omni-1"
 
-Prompt = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=8000)]
-_IMAGE_TYPES = frozenset({"image/png", "image/jpeg", "image/webp"})
+__all__ = ["COMPILER_VERSION", "BriefRejectedError", "ClipBrief", "compile_clip"]
 
 
-class _Frozen(BaseModel):
-    model_config = ConfigDict(frozen=True, extra="forbid")
-
-
-class ClipBrief(_Frozen):
+class ClipBrief(FrozenBrief):
     """What one clip should be. Written by a person (lab) or the planner (later)."""
 
     prompt: Prompt
@@ -37,11 +30,7 @@ class ClipBrief(_Frozen):
     references: tuple[Path, ...] = ()
 
 
-class BriefRejectedError(ValueError):
-    """The brief asks for something the model cannot do."""
-
-
-def compile_clip(brief: ClipBrief, model: ModelSpec) -> OmniRequest:
+def _compile_clip(brief: ClipBrief, model: ModelSpec) -> OmniRequest:
     limits = model.limits
     if not isinstance(limits, VideoLimits):
         raise BriefRejectedError(f"{model.id} does not generate video")
@@ -49,8 +38,8 @@ def compile_clip(brief: ClipBrief, model: ModelSpec) -> OmniRequest:
 
     images: list[ImageInput] = []
     if brief.first_frame is not None:
-        images.append(_image("first_frame", brief.first_frame))
-    images += [_image("reference", path) for path in brief.references]
+        images.append(image_input("first_frame", brief.first_frame))
+    images += [image_input("reference", path) for path in brief.references]
 
     return OmniRequest(
         compiler_version=COMPILER_VERSION,
@@ -78,20 +67,6 @@ def _check(brief: ClipBrief, limits: VideoLimits) -> None:
         raise BriefRejectedError("; ".join(problems))
 
 
-def _image(role: Literal["first_frame", "reference"], path: Path) -> ImageInput:
-    if not path.is_file():
-        raise BriefRejectedError(f"image not found: {path}")
-    mime_type = mimetypes.guess_type(path.name)[0] or ""
-    if mime_type not in _IMAGE_TYPES:
-        raise BriefRejectedError(f"{path.name}: use PNG, JPEG or WebP")
-    return ImageInput(
-        role=role,
-        path=str(path.resolve()),
-        mime_type=mime_type,
-        sha256=hashlib.sha256(path.read_bytes()).hexdigest(),
-    )
-
-
 def _text(brief: ClipBrief) -> str:
     # Omni binds images to roles through natural language, in input order.
     # The documented phrasing is added only when the prompt does not say it.
@@ -104,3 +79,12 @@ def _text(brief: ClipBrief) -> str:
     if brief.references and "reference" not in lowered:
         text += " Use the other images as references for people and objects, not as frames."
     return text
+
+
+def compile_clip(brief: ClipBrief, model: ModelSpec) -> OmniRequest:
+    with trace.step(
+        "compiler", "compile clip", version=COMPILER_VERSION, model=model.id, brief=brief
+    ) as out:
+        request = _compile_clip(brief, model)
+        out.update(request=request.model_dump(mode="json"), fingerprint=request.fingerprint())
+    return request

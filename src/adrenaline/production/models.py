@@ -62,3 +62,21 @@ class GenerationAttempt(IdMixin, CreatedAtMixin, Base):
     submitted_at: Mapped[datetime | None]
     accepted_at: Mapped[datetime | None]
     finished_at: Mapped[datetime | None]
+
+
+class AttemptEvent(Base):
+    """One trace event of an attempt: what an engine component did, and when."""
+
+    __tablename__ = "attempt_events"
+    __table_args__ = (Index(None, "attempt_id", "id"),)
+
+    id: Mapped[UUID] = mapped_column(primary_key=True)  # time-ordered (UUIDv7)
+    attempt_id: Mapped[UUID] = mapped_column(
+        ForeignKey("generation_attempts.id", ondelete="CASCADE")
+    )
+    at: Mapped[datetime]
+    layer: Mapped[str] = mapped_column(String(40))
+    name: Mapped[str] = mapped_column(String(80))
+    status: Mapped[str] = mapped_column(String(10))
+    duration_ms: Mapped[float | None]
+    details: Mapped[dict[str, Any]] = mapped_column(JSONB)

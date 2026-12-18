@@ -1,6 +1,6 @@
 """Pins how google-genai failures are classified, against a local stub server.
 
-No real API is called: `GOOGLE_GEMINI_BASE_URL` points the SDK at a server on
+No real API is called: the provider is aimed at a server on
 127.0.0.1 that answers with chosen status codes and counts requests.
 """
 
@@ -11,7 +11,6 @@ from dataclasses import dataclass, field
 from http.server import BaseHTTPRequestHandler, HTTPServer
 
 import pytest
-from pydantic import SecretStr
 
 from adrenaline.foundation.errors import (
     InvalidRequestError,
@@ -24,6 +23,7 @@ from adrenaline.foundation.errors import (
 )
 from adrenaline.foundation.google.errors import translate_google_error
 from adrenaline.foundation.google.provider import GoogleProvider
+from tests.google_stub import stub_provider
 
 
 @dataclass
@@ -72,7 +72,7 @@ async def billable_failure(provider: GoogleProvider) -> ProviderError:
 
 
 def provider() -> GoogleProvider:
-    return GoogleProvider(SecretStr("test-key-not-real"), timeout_ms=5_000)
+    return stub_provider()
 
 
 async def test_billable_submit_is_sent_exactly_once(stub: Stub) -> None:
@@ -140,5 +140,5 @@ def test_unrelated_exceptions_are_not_provider_errors() -> None:
     assert translate_google_error(ValueError("x"), billable=True) is None
 
 
-def test_provider_repr_hides_the_key() -> None:
-    assert "test-key" not in repr(provider())
+def test_provider_repr_hides_credentials() -> None:
+    assert "test-token" not in repr(stub_provider("http://127.0.0.1:9"))

@@ -26,9 +26,10 @@ def test_text_only_clip(omni: ModelSpec) -> None:
     assert request.compiler_version == COMPILER_VERSION
     assert request.api_model == "gemini-omni-1.2-flash"
     assert request.text == "A blender on a desk."
-    assert request.response_format() == {
+    assert request.response_format("gs://b/out/") == {
         "type": "video",
         "delivery": "uri",
+        "gcs_uri": "gs://b/out/",
         "aspect_ratio": "9:16",
         "duration": "6s",
         "resolution": "720p",

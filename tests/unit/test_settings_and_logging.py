@@ -1,7 +1,7 @@
 import logging
 
 import pytest
-from pydantic import SecretStr, ValidationError
+from pydantic import ValidationError
 
 from adrenaline.core.logging import MASK, RedactingFormatter, Redactor
 from adrenaline.core.settings import Settings
@@ -14,10 +14,9 @@ def make_settings(**overrides: object) -> Settings:
 
 
 def test_secrets_stay_out_of_repr() -> None:
-    settings = make_settings(gemini_api_key="AIzaFAKEFAKEFAKEFAKEFAKEFAKEFAKEFAKE123")
+    settings = make_settings()
     assert "s3cret-password" not in repr(settings)
-    assert "AIzaFAKE" not in repr(settings)
-    assert settings.secret_values() == [DB_URL, "AIzaFAKEFAKEFAKEFAKEFAKEFAKEFAKEFAKE123"]
+    assert settings.secret_values() == [DB_URL]
 
 
 def test_database_url_must_use_psycopg() -> None:
@@ -25,11 +24,21 @@ def test_database_url_must_use_psycopg() -> None:
         make_settings(database_url="postgresql://app@db/adrenaline")
 
 
-def test_gemini_key_accepts_the_standard_variable(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_gcp_settings_accept_the_standard_variables(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("ADRENALINE_DATABASE_URL", DB_URL)
-    monkeypatch.setenv("GEMINI_API_KEY", "standard-variable-key")
+    monkeypatch.setenv("GOOGLE_CLOUD_PROJECT", "adrenaline-dev")
+    monkeypatch.setenv("GOOGLE_APPLICATION_CREDENTIALS", "/keys/sa.json")
+    monkeypatch.setenv("ADRENALINE_GCP_BUCKET", "gs://adrenaline-dev-media/lab/")
     settings = Settings()  # pyright: ignore[reportCallIssue]
-    assert settings.gemini_api_key == SecretStr("standard-variable-key")
+    assert settings.gcp_project == "adrenaline-dev"
+    assert str(settings.gcp_credentials_file) == "/keys/sa.json"
+    assert settings.gcp_bucket == "gs://adrenaline-dev-media/lab"
+    assert settings.gcp_location == "global"
+
+
+def test_gcp_bucket_must_be_a_gs_uri() -> None:
+    with pytest.raises(ValidationError, match="gs://"):
+        make_settings(gcp_bucket="adrenaline-dev-media")
 
 
 def test_redactor_masks_configured_secrets_and_credential_shapes() -> None:

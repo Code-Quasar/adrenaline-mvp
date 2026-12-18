@@ -12,8 +12,12 @@ from fractions import Fraction
 from pathlib import Path
 from typing import Any
 
+from adrenaline.core import trace
+
 # Generated clips may differ from the requested length by a few frames.
 DURATION_TOLERANCE_S = 0.5
+# Image models round sizes to their own grid (Nano Banana 9:16 is 768x1376).
+ASPECT_TOLERANCE = 0.02
 
 
 class ProbeError(RuntimeError):
@@ -32,6 +36,13 @@ class MediaProbe:
 
 
 @dataclass(frozen=True, slots=True)
+class ImageProbe:
+    width: int
+    height: int
+    codec: str
+
+
+@dataclass(frozen=True, slots=True)
 class ClipExpectation:
     duration_s: float
     aspect_ratio: str  # "9:16"
@@ -39,6 +50,28 @@ class ClipExpectation:
 
 
 async def probe(path: Path) -> MediaProbe:
+    with trace.step("media", "probe video") as out:
+        facts = parse_probe(await _ffprobe(path))
+        out["facts"] = facts
+    return facts
+
+
+async def probe_image(path: Path) -> ImageProbe:
+    with trace.step("media", "probe image") as out:
+        streams: list[dict[str, Any]] = (await _ffprobe(path)).get("streams", [])
+        if not streams or "width" not in streams[0]:
+            raise ProbeError("not an image")
+        first = streams[0]
+        facts = ImageProbe(
+            width=int(first["width"]),
+            height=int(first["height"]),
+            codec=str(first.get("codec_name")),
+        )
+        out["facts"] = facts
+    return facts
+
+
+async def _ffprobe(path: Path) -> dict[str, Any]:
     executable = shutil.which("ffprobe")
     if executable is None:
         raise ProbeError("ffprobe is not installed")
@@ -57,7 +90,8 @@ async def probe(path: Path) -> MediaProbe:
     stdout, stderr = await process.communicate()
     if process.returncode != 0:
         raise ProbeError(f"ffprobe failed: {stderr.decode(errors='replace').strip()}")
-    return parse_probe(json.loads(stdout))
+    report: dict[str, Any] = json.loads(stdout)
+    return report
 
 
 def parse_probe(report: dict[str, Any]) -> MediaProbe:
@@ -95,4 +129,20 @@ def check_clip(probe: MediaProbe, expected: ClipExpectation) -> list[str]:
         issues.append(f"frame {probe.width}x{probe.height} is not {expected.aspect_ratio}")
     if expected.audio and not probe.has_audio:
         issues.append("no audio stream")
+    _report_checks(issues, expected=expected)
     return issues
+
+
+def check_image(probe: ImageProbe, aspect_ratio: str) -> list[str]:
+    want_w, _, want_h = aspect_ratio.partition(":")
+    wanted = int(want_w) / int(want_h)
+    actual = probe.width / probe.height
+    issues: list[str] = []
+    if abs(actual - wanted) / wanted > ASPECT_TOLERANCE:
+        issues.append(f"image {probe.width}x{probe.height} is not {aspect_ratio}")
+    _report_checks(issues, expected={"aspect_ratio": aspect_ratio})
+    return issues
+
+
+def _report_checks(issues: list[str], **details: Any) -> None:
+    trace.event("media", "checks", status="error" if issues else "ok", issues=issues, **details)

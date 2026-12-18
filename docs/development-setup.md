@@ -94,18 +94,45 @@ server or Docker is needed. Without either, they are skipped with a reason.
 Tests marked `live` call real provider APIs and may cost money; they are
 excluded by default and run only with `uv run pytest -m live`.
 
-To generate a clip by hand (needs `GEMINI_API_KEY`, a migrated database and
-ffmpeg; costs money):
+Google models run on the Gemini platform in our Google Cloud project, billed to
+its Cloud Billing account (not AI Studio). To try generation by hand you need:
+
+- `ADRENALINE_GCP_PROJECT`: the project ID, with the Vertex AI API enabled.
+- `ADRENALINE_GCP_BUCKET`: a `gs://bucket/prefix` where input images and generated
+  videos are exchanged with Google.
+- Credentials with access to both: a service-account key file outside the repo in
+  `ADRENALINE_GCP_CREDENTIALS_FILE`, or `gcloud auth application-default login`.
+- A migrated database and ffmpeg.
+
+Each run costs money:
 
 ```bash
-uv run python -m adrenaline.lab omni "PROMPT" --duration 6 --resolution 720p
+uv run python -m adrenaline.lab image "PROMPT" --size 1K                  # keyframe, ~$0.03
+uv run python -m adrenaline.lab omni "PROMPT" --first-frame KEYFRAME.png  # 6 s 720p, ~$0.42
 ```
 
-It prints the estimate and asks before sending. Add `--image` or
-`--first-frame` for image inputs, and see `--help` for the rest. Every attempt
-is recorded in `generation_attempts`, and the video is saved under
-`ADRENALINE_MEDIA_ROOT`. If the command is interrupted, continue with
+Each command prints its estimate and asks before sending anything. `--image`
+adds reference images, and `--help` lists the other options. Every attempt is
+recorded in `generation_attempts`, and its output is saved under
+`ADRENALINE_MEDIA_ROOT`. If a clip run is interrupted, continue it with
 `python -m adrenaline.lab resume ATTEMPT_ID`.
+
+### Engine Console
+
+The internal Engine Console exposes the same keyframe and clip controls in a
+local browser UI, with estimates, explicit spend confirmation, live traces,
+results and run history. Start its two local-only servers in separate terminals:
+
+```bash
+uv run python -m adrenaline.api       # http://127.0.0.1:8000
+cd web && npm install && npm run dev  # http://127.0.0.1:5173
+```
+
+Run `uv run alembic upgrade head` first. Catalogs, history and estimates work
+without Google credentials; Generate returns a clear unavailable response until
+the GCP project and bucket are configured. The backend recomputes every estimate
+before submission, rejects stale confirmations, and enforces
+`ADRENALINE_CONSOLE_MAX_USD` (default `$2.00`).
 
 ## Personal, never committed
 
