@@ -11,20 +11,23 @@ One variant is planned at a time.
 """
 
 import asyncio
+import logging
 
-from adrenaline.decide.handoff import Decision
+from adrenaline.decide.handoff import CreativeBrief, Decision
 from adrenaline.decide.script.schemas import Script
+from adrenaline.decide.voice.schemas import Delivery
 from adrenaline.kernel.factory import Kernel
 from adrenaline.kernel.layer import Layer, Run
 from adrenaline.make.layer import MakeLayer
 from adrenaline.make.layer import build as build_make
 from adrenaline.plan.continuity.capability import ContinuityStep
-from adrenaline.plan.continuity.schemas import ContinuityBrief
-from adrenaline.plan.handoff import ProductionPlan
+from adrenaline.plan.continuity.schemas import ContinuityBrief, Identity
+from adrenaline.plan.handoff import Direction, EndCardPlan, Finish, ProductionPlan
 from adrenaline.plan.router.capability import MADE_BY, RouterStep
 from adrenaline.plan.router.schemas import Route, RouterBrief
 from adrenaline.plan.storyboard.capability import StoryboardStep
-from adrenaline.plan.storyboard.schemas import Storyboard, StoryboardBrief
+from adrenaline.plan.storyboard.schemas import Render, Scene, Storyboard, StoryboardBrief
+from adrenaline.understand.handoff import Understanding
 
 
 class StoryboardMismatchError(ValueError):
@@ -56,22 +59,29 @@ class PlanLayer(Layer[Decision, ProductionPlan]):
             StoryboardBrief(understanding=understanding, brief=brief, renders=tuple(MADE_BY)),
         )
         check_plays(storyboard, brief.script.value)
+        storyboard = say_once(fit_renders(storyboard))
+        cast = cast_identities(brief)
+        uncast = tuple(p for p in cast_of(storyboard) if p not in {i.person for i in cast})
         continuity, routing = await asyncio.gather(
             run.step(
                 self._continuity,
-                ContinuityBrief(
-                    understanding=understanding, storyboard=storyboard, people=cast_of(storyboard)
-                ),
+                ContinuityBrief(understanding=understanding, storyboard=storyboard, people=uncast),
             ),
             run.step(self._router, RouterBrief(storyboard=storyboard)),
         )
+        invented = tuple(i for i in continuity.identities if i.person in uncast)
         draft = ProductionPlan(
             variant=brief.variant,
             aspect_ratio=brief.output.value.aspect_ratios[0],
             storyboard=storyboard,
             continuity=continuity.model_copy(
-                update={"product_references": understanding.product_photos}
+                update={
+                    "identities": cast + invented,
+                    "product_references": understanding.product_photos,
+                }
             ),
+            direction=direction_of(brief),
+            finish=finish_of(brief, understanding),
             routes=routing.routes,
         )
         return await self._priced(run, draft)
@@ -87,6 +97,43 @@ class PlanLayer(Layer[Decision, ProductionPlan]):
         return plan.model_copy(update={"routes": tuple(priced)})
 
 
+_log = logging.getLogger(__name__)
+
+# What a scene the storyboard asked for, but nothing makes yet, is made as instead.
+# Composition adds the real end card, so an end-card scene is only a still before it.
+STAND_INS: dict[Render, Render] = {
+    Render.PRODUCT_COMPOSITE: Render.STILL,
+    Render.END_CARD: Render.STILL,
+}
+
+
+def fit_renders(storyboard: Storyboard) -> Storyboard:
+    """Scenes in a render Make cannot do yet are made as their stand-in, shown the product."""
+    scenes: list[Scene] = []
+    for scene in storyboard.scenes:
+        stand_in = STAND_INS.get(scene.render) if scene.render not in MADE_BY else None
+        if stand_in is None:
+            scenes.append(scene)
+            continue
+        _log.warning("scene %s: %s made as a %s", scene.id, scene.render.value, stand_in.value)
+        shows_product = scene.shows_product or scene.render is Render.PRODUCT_COMPOSITE
+        scenes.append(scene.model_copy(update={"render": stand_in, "shows_product": shows_product}))
+    return storyboard.model_copy(update={"scenes": tuple(scenes)})
+
+
+def say_once(storyboard: Storyboard) -> Storyboard:
+    """A line copied onto the next scenes of its beat is said once, on the first."""
+    scenes: list[Scene] = []
+    previous: str | None = None
+    for scene in storyboard.scenes:
+        line = scene.voiceover
+        if line is not None and line == previous:
+            scene = scene.model_copy(update={"voiceover": None})
+        scenes.append(scene)
+        previous = line
+    return storyboard.model_copy(update={"scenes": tuple(scenes)})
+
+
 def check_plays(storyboard: Storyboard, script: Script) -> None:
     """Every beat is played, in order, and no scene plays a beat the script lacks."""
     beats = [beat.id for beat in script.beats]
@@ -100,6 +147,73 @@ def check_plays(storyboard: Storyboard, script: Script) -> None:
     first_play = sorted(beats, key=played.index)
     if first_play != beats:
         raise StoryboardMismatchError(f"scenes play the beats out of order: {first_play}")
+
+
+def cast_identities(brief: CreativeBrief) -> tuple[Identity, ...]:
+    """The cast Decide chose, as identities: their look is fixed, and a given photo is used."""
+    if brief.cast is None:
+        return ()
+    return tuple(
+        Identity(
+            person=person.id,
+            look=f"{person.look}, {person.age_range}; wearing {person.wardrobe}",
+            keyframe=person.reference,
+        )
+        for person in brief.cast.value.people
+    )
+
+
+def direction_of(brief: CreativeBrief) -> Direction:
+    """The look and the voice every scene is asked for, from Decide's art direction."""
+    parts: list[str] = []
+    if brief.style is not None:
+        style = brief.style.value
+        parts.append(style.look)
+        if style.palette:
+            parts.append("palette " + ", ".join(style.palette))
+        if style.grade:
+            parts.append(f"grade {style.grade}")
+        parts.append(f"camera {style.camera}")
+    if brief.environment is not None:
+        place = brief.environment.value
+        where = place.location
+        parts.append(f"in {where.place}" + (f" ({where.details})" if where.details else ""))
+        light = place.light_and_time
+        parts.append(f"{light.time_of_day}, {light.light}")
+        if place.set_and_props.props:
+            parts.append("props: " + ", ".join(place.set_and_props.props))
+    voice, on_camera = None, False
+    if brief.voice is not None and brief.voice.value.delivery is not Delivery.NONE:
+        v = brief.voice.value
+        on_camera = v.delivery is Delivery.ON_CAMERA
+        details = [d for d in (v.style, v.pace, v.accent) if d]
+        voice = ", ".join([*details, f"in {v.language}"])
+    return Direction(look="; ".join(parts) or None, voice=voice, on_camera=on_camera)
+
+
+def finish_of(brief: CreativeBrief, understanding: Understanding) -> Finish:
+    output = brief.output.value
+    music = None
+    if brief.edit is not None and brief.edit.value.music is not None:
+        music = f"{brief.edit.value.music.mood}, {brief.edit.value.music.energy}"
+    end_card = None
+    if output.end_card is not None:
+        brand = understanding.brand
+        colour = brand.colours[0].hex if brand is not None and brand.colours else None
+        end_card = EndCardPlan(
+            seconds=output.end_card.seconds,
+            text=output.end_card.text,
+            logo=brand.logo if brand is not None and output.end_card.logo else None,
+            colour=colour,
+        )
+    captions = brief.captions.value.burn_in if brief.captions is not None else True
+    return Finish(
+        aspect_ratios=output.aspect_ratios,
+        resolution=output.resolution,
+        captions=captions,
+        music=music,
+        end_card=end_card,
+    )
 
 
 def cast_of(storyboard: Storyboard) -> tuple[str, ...]:

@@ -248,7 +248,8 @@ async def test_engine_graph_is_served_from_the_manifests(
     nodes = {node["id"]: node for node in graph["nodes"]}
     assert nodes["make.image"]["cost"] == "paid"
     assert nodes["make.image"]["area"] == "feature"
-    assert nodes["decide.environment.light_and_time"]["status"] == "planned"
+    assert nodes["decide.environment.light_and_time"]["status"] == "working"
+    assert nodes["decide.offer"]["status"] == "planned"
     assert nodes["decide.style.tools.from_image"]["kind"] == "tool"
     assert nodes["decide.style.tools.from_image"]["parent"] == "decide.style"
     assert nodes["middleware.ledger"]["area"] == "middleware"

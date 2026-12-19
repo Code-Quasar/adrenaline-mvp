@@ -1,15 +1,42 @@
 """What Plan hands to Make: one brief turned into scenes, each routed and priced."""
 
 from decimal import Decimal
-from typing import Self
+from typing import Literal, Self
 
 from pydantic import Field, model_validator
 
 from adrenaline.decide.output.schemas import AspectRatio
-from adrenaline.kernel.contract import FrozenSchema
+from adrenaline.kernel.contract import FrozenSchema, MediaKey
 from adrenaline.plan.continuity.schemas import Continuity
 from adrenaline.plan.router.schemas import Route
 from adrenaline.plan.storyboard.schemas import Storyboard
+
+
+class Direction(FrozenSchema):
+    """What every scene shares, said the way a model is asked for it."""
+
+    look: str | None = Field(
+        default=None, description="Style, palette, grade, camera, place and light, in a line."
+    )
+    voice: str | None = Field(default=None, description="How spoken lines sound.")
+    on_camera: bool = Field(default=False, description="Lines are spoken by someone in frame.")
+
+
+class EndCardPlan(FrozenSchema):
+    seconds: float = Field(gt=0, le=5)
+    text: str | None = None
+    logo: MediaKey | None = None
+    colour: str | None = Field(default=None, pattern=r"^#[0-9a-fA-F]{6}$")
+
+
+class Finish(FrozenSchema):
+    """How the scenes become the files delivered: frames, captions, music, end card."""
+
+    aspect_ratios: tuple[AspectRatio, ...] = Field(default=("9:16",), min_length=1)
+    resolution: Literal["720p", "1080p", "4k"] = "1080p"
+    captions: bool = True
+    music: str | None = Field(default=None, description="The music's mood and energy, in words.")
+    end_card: EndCardPlan | None = None
 
 
 class ProductionPlan(FrozenSchema):
@@ -19,6 +46,8 @@ class ProductionPlan(FrozenSchema):
     )
     storyboard: Storyboard
     continuity: Continuity = Continuity()
+    direction: Direction = Direction()
+    finish: Finish = Finish()
     routes: tuple[Route, ...]
 
     @model_validator(mode="after")

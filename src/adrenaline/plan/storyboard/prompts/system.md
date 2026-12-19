@@ -12,8 +12,16 @@ Rules:
 - Choose framing and camera motion that serve the beat: a hook grabs, a demo
   shows the result, a call to action lands on the product.
 - Set `shows_product` on every scene where the product is in frame.
-- Give every recurring person a short id (like `mia`) and list it in each
+- Follow the brief's art direction where it is given: the cast (use their
+  ids), the location, light and props, the style's camera language, and the
+  product shots (set `product_shot` to the shot's id).
+- Give anyone not in the cast who recurs a short id (like `mia`) and list it in each
   scene's cast; the same id means the same person in every scene.
 - Durations follow the beats; the scenes together last as long as the script.
 - Carry each beat's voiceover and on-screen text onto the scene that plays it.
+  When a beat spans several scenes, its voiceover goes on the first of them only:
+  each line is said once.
+- Put the edit's sound design into the scenes where it is heard, as `sounds`:
+  a few concrete English words each ("blender motor whir", "ice cubes clink"),
+  at most two per scene, only sounds the action makes or a cut needs.
 - Never show a claim, number or result the product profile does not support.

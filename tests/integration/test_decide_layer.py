@@ -29,11 +29,20 @@ async def test_decide_runs_through_the_chain_in_plan_mode_for_nothing(
 
     ran = {item.node: item for item in run.ran}
     assert sorted(ran) == [
+        "decide.captions",
+        "decide.cast",
+        "decide.edit",
+        "decide.environment.light_and_time",
+        "decide.environment.location",
+        "decide.environment.set_and_props",
         "decide.format",
         "decide.hook",
         "decide.output",
+        "decide.product_shots",
         "decide.script",
         "decide.strategy",
+        "decide.style",
+        "decide.voice",
     ]
     assert all(item.status is OutcomeStatus.SUCCEEDED for item in run.ran)
     assert not ran["decide.output"].simulated  # free work runs in every mode
@@ -43,4 +52,6 @@ async def test_decide_runs_through_the_chain_in_plan_mode_for_nothing(
     [brief] = decision.briefs
     assert brief.script.value.duration_s == brief.format.value.duration_s
     assert brief.output.value.aspect_ratios == ("9:16",)
-    assert brief.cast is None
+    assert brief.cast is not None
+    assert brief.offer is None  # no step decides it yet
+    assert brief.environment is not None

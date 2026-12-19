@@ -19,3 +19,6 @@ class Understanding(FrozenSchema):
     brand: BrandKit | None = None
     audience: Audience | None = None
     references: tuple[Reference, ...] = ()
+    duration_s: int | None = Field(
+        default=None, ge=5, le=90, description="The ad length the merchant asked for, if any."
+    )

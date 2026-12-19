@@ -27,6 +27,9 @@ class Material(FrozenSchema):
     )
     market: MarketProfile = Field(description="Where the ad runs; given until Market can find it.")
     brand: BrandKit | None = None
+    duration_s: int | None = Field(
+        default=None, ge=5, le=90, description="How long the merchant wants the ad, if they said."
+    )
 
 
 class UnderstandLayer(Layer[Material, Understanding]):
@@ -42,6 +45,7 @@ class UnderstandLayer(Layer[Material, Understanding]):
             product_photos=given.product_photos,
             market=given.market,
             brand=given.brand,
+            duration_s=given.duration_s,
         )
 
 

@@ -7,4 +7,13 @@ MANIFEST = CapabilityManifest(
         "references."
     ),
     cost=CostClass.REASONING,
+    depends_on=("platform.reasoning",),
+    consumes=(
+        "Understanding",
+        "Strategy",
+        "Format",
+        "Hook",
+        "Script",
+    ),
+    produces=("Cast",),
 )

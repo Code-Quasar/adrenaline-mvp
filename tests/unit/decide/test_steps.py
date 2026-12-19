@@ -1,17 +1,19 @@
 import pytest
 
+from adrenaline.decide.cast.schemas import Cast
 from adrenaline.decide.format.capability import FormatStep
 from adrenaline.decide.format.schemas import FormatBrief
 from adrenaline.decide.handoff import CreativeBrief
 from adrenaline.decide.hook.capability import HookStep
 from adrenaline.decide.hook.schemas import HookBrief
-from adrenaline.decide.layer import fit_script
+from adrenaline.decide.layer import fit_script, fit_voice
 from adrenaline.decide.output.capability import OutputStep
 from adrenaline.decide.output.schemas import OutputBrief
 from adrenaline.decide.script.capability import ScriptStep
 from adrenaline.decide.script.schemas import Beat, Purpose, Script, ScriptBrief
 from adrenaline.decide.strategy.capability import StrategyStep
 from adrenaline.decide.strategy.schemas import StrategyBrief
+from adrenaline.decide.voice.schemas import Delivery, Voice
 from adrenaline.kernel.choices import auto
 from adrenaline.kernel.factory import Kernel
 from adrenaline.kernel.testing import offline_kernel
@@ -105,3 +107,18 @@ def test_a_script_is_fitted_to_the_format_and_uncast() -> None:
 def test_a_script_that_already_fits_is_kept() -> None:
     script = Script(beats=(beat("a", Purpose.HOOK, 3), beat("b", Purpose.CTA, 12)))
     assert fit_script(script, 15) is script
+
+
+def test_spoken_lines_are_never_left_without_a_voice() -> None:
+    script = Script(
+        beats=(Beat(id="a", purpose=Purpose.HOOK, action="x", duration_s=3, voiceover="Hi."),)
+    )
+    voice = fit_voice(Voice(delivery=Delivery.NONE, language="fr-FR"), script, Cast())
+    assert voice.value.delivery is Delivery.VOICEOVER
+    assert voice.note == "the script has spoken lines, so they are read as a voiceover"
+
+
+def test_nobody_speaks_on_camera_when_nobody_is_cast() -> None:
+    script = Script(beats=(Beat(id="a", purpose=Purpose.HOOK, action="x", duration_s=3),))
+    voice = fit_voice(Voice(delivery=Delivery.ON_CAMERA, language="fr-FR"), script, Cast())
+    assert voice.value.delivery is Delivery.VOICEOVER

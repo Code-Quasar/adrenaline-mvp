@@ -57,6 +57,11 @@ class Scene(FrozenSchema):
     )
     voiceover: str | None = None
     on_screen_text: str | None = None
+    sounds: tuple[str, ...] = Field(
+        default=(),
+        description="Sound effects heard in this scene, a few English words each, like "
+        "'blender motor whir' or 'ice cubes clink'.",
+    )
     references: tuple[MediaKey, ...] = ()
 
 
