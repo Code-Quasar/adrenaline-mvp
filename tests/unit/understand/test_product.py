@@ -24,7 +24,7 @@ def test_asks_for_a_grounded_profile_from_the_source() -> None:
     assert request.prompt.startswith("Product name: Pocket Blender")
     assert "380 ml" in request.prompt
     assert request.schema_name == "ProductProfile"
-    assert request.compiler_version == "understand.product/1"
+    assert request.compiler_version == "understand.product/2"
 
 
 def test_a_source_needs_real_text() -> None:

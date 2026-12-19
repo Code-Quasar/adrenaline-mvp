@@ -255,6 +255,14 @@ def _portrait(aspect_ratio: str) -> bool:
     return int(width) <= int(height)
 
 
+# Words on screen are added in the edit, where they are spelled right and can be
+# changed for free; a video model asked for none still draws some unless told.
+NO_TEXT = (
+    "No text, captions, titles, prices, badges, logos, watermarks or graphics anywhere in "
+    "frame; only words printed on the product itself."
+)
+
+
 def scene_prompt(scene: Scene, direction: Direction | None = None) -> str:
     """What the model is asked for: the action, how it is shot, the shared look, the line."""
     direction = direction or Direction()
@@ -263,6 +271,7 @@ def scene_prompt(scene: Scene, direction: Direction | None = None) -> str:
     lines = [scene.action.strip().rstrip(".") + ".", f"Camera: {camera}."]
     if shot.angle:
         lines.append(f"Angle: {shot.angle}.")
+    lines.append(NO_TEXT)
     if direction.look:
         lines.append(f"Look: {direction.look.strip().rstrip('.')}.")
     if scene.voiceover:

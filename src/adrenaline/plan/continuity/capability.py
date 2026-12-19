@@ -10,7 +10,7 @@ from adrenaline.platform.reasoning.capability import ReasoningRuntime, Reasoning
 
 
 class ContinuityStep(ReasoningStep[ContinuityBrief, Continuity]):
-    version = "plan.continuity/1"
+    version = "plan.continuity/2"
     expected_output_tokens = 2000
     system = read_prompt(__file__, "system.md")
     skills = ("art-direction/references/casting-and-performance.md",)

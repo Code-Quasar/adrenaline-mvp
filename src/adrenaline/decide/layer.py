@@ -107,12 +107,19 @@ class DecideLayer(Layer[Understanding, Decision]):
             cast_task = round_.create_task(run.step(s.cast, direction))
             location_task = round_.create_task(run.step(s.location, direction))
             style_task = round_.create_task(run.step(s.style, direction))
-            shots_task = round_.create_task(run.step(s.product_shots, direction))
+            # Shots are planned around real photos: without any, they would only be words
+            # the video model draws from, and it already has the product's look.
+            shots_task = (
+                round_.create_task(run.step(s.product_shots, direction))
+                if given.product_photos
+                else None
+            )
             voice_task = round_.create_task(run.step(s.voice, direction))
             edit_task = round_.create_task(run.step(s.edit, direction))
             captions_task = round_.create_task(run.step(s.captions, direction))
         cast, location, style = cast_task.result(), location_task.result(), style_task.result()
-        product_shots, voice = shots_task.result(), voice_task.result()
+        product_shots = shots_task.result() if shots_task is not None else None
+        voice = voice_task.result()
         edit, captions = edit_task.result(), captions_task.result()
         setting = SettingBrief(**dict(direction), location=location, style=style)
         light, set_and_props = await asyncio.gather(
@@ -131,7 +138,7 @@ class DecideLayer(Layer[Understanding, Decision]):
             voice=fit_voice(voice, fitted, cast),
             environment=auto(environment),
             style=auto(style),
-            product_shots=auto(product_shots),
+            product_shots=auto(product_shots) if product_shots is not None else None,
             edit=auto(edit),
             captions=auto(captions),
         )

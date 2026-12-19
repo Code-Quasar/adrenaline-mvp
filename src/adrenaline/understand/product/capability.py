@@ -12,7 +12,7 @@ from adrenaline.understand.product.schemas import ProductLook, ProductProfile, P
 
 
 class ProductStep(ReasoningStep[ProductSource, ProductProfile]):
-    version = "understand.product/1"
+    version = "understand.product/2"
     expected_output_tokens = 4000
     system = read_prompt(__file__, "system.md")
 

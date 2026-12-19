@@ -38,13 +38,13 @@ async def test_decide_runs_through_the_chain_in_plan_mode_for_nothing(
         "decide.format",
         "decide.hook",
         "decide.output",
-        "decide.product_shots",
         "decide.script",
         "decide.strategy",
         "decide.style",
         "decide.voice",
     ]
     assert all(item.status is OutcomeStatus.SUCCEEDED for item in run.ran)
+    assert decision.briefs[0].product_shots is None  # no photos, so no shots to plan
     assert not ran["decide.output"].simulated  # free work runs in every mode
     assert all(item.simulated for node, item in ran.items() if node != "decide.output")
     assert all(item.estimate_usd > 0 for node, item in ran.items() if node != "decide.output")

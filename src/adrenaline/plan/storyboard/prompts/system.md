@@ -18,6 +18,13 @@ Rules:
 - Give anyone not in the cast who recurs a short id (like `mia`) and list it in each
   scene's cast; the same id means the same person in every scene.
 - Durations follow the beats; the scenes together last as long as the script.
+  A clip scene lasts 3 to 8 seconds: the video model makes nothing shorter, so
+  play a quick beat in one shot rather than several brief ones.
+- The action is only what a camera films. Never ask for text, titles, prices,
+  badges, countdowns, split screens or other graphics in frame: the edit adds
+  the scene's `on_screen_text`. Words printed on the product itself may show.
+- A scene's voiceover can be said in its time, about 2.5 words a second, and
+  its on-screen text is at most 6 words that do not repeat the voiceover.
 - Carry each beat's voiceover and on-screen text onto the scene that plays it.
   When a beat spans several scenes, its voiceover goes on the first of them only:
   each line is said once.

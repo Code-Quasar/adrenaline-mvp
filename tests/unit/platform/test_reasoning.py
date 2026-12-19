@@ -1,11 +1,16 @@
 import json
 from decimal import Decimal
 from pathlib import Path
+from uuid import uuid4
 
 import httpx
 import pytest
 from pydantic import BaseModel
 
+from adrenaline.core.actor import Actor, Role
+from adrenaline.core.ids import UserId, WorkspaceId
+from adrenaline.kernel.chain import Call
+from adrenaline.kernel.contract import CostClass
 from adrenaline.kernel.testing import offline_kernel
 from adrenaline.platform.assets.capability import LocalMediaStore
 from adrenaline.platform.catalog.capability import BillingUnit, ModelCatalog
@@ -137,3 +142,27 @@ def test_refuses_a_model_that_cannot_reason() -> None:
         offline_kernel(llm_model="google/gemini-nano-banana-2.1").get(
             "platform.reasoning", ReasoningRuntime
         )
+
+
+class StrictJudge(JudgeStep):
+    def review(self, brief: str, answer: Verdict) -> tuple[str, ...]:
+        return () if answer.why == "short" else ("why: say it in one word, 'short'",)
+
+
+async def test_a_reviewed_answer_is_rewritten_once_with_the_problems(tmp_path: Path) -> None:
+    chat, bodies = reasoner(
+        '{"good": true, "why": "long reason"}', '{"good": true, "why": "short"}'
+    )
+    runtime = ReasoningRuntime(ModelCatalog.load(), chat, LocalMediaStore(tmp_path), MODEL_ID)
+    step = StrictJudge(runtime)
+    actor = Actor(UserId(uuid4()), WorkspaceId(uuid4()), Role.OWNER)
+    call = Call("test.judge", step, actor, CostClass.REASONING, brief="buy now")
+    call.request = step.quote("buy now").request
+    call.attempt_id = uuid4()
+    outcome = await step.perform(call)
+    assert outcome.value == Verdict(good=True, why="short")
+    assert outcome.issues == []
+    assert outcome.usage.input_tokens == 20
+    messages = bodies[1]["messages"]
+    assert isinstance(messages, list)
+    assert "say it in one word" in str(messages[1])  # pyright: ignore[reportUnknownArgumentType]

@@ -4,7 +4,7 @@ import pytest
 
 from adrenaline.kernel.testing import offline_kernel
 from adrenaline.make.image.schemas import KeyframeBrief
-from adrenaline.make.layer import MakeLayer, UnmakeableSceneError, scene_prompt
+from adrenaline.make.layer import NO_TEXT, MakeLayer, UnmakeableSceneError, scene_prompt
 from adrenaline.make.video.schemas import ClipBrief
 from adrenaline.plan.handoff import Direction, ProductionPlan
 from adrenaline.plan.router.schemas import Route
@@ -52,6 +52,7 @@ def layer() -> MakeLayer:
 def test_the_prompt_says_the_action_then_how_it_is_shot() -> None:
     assert scene_prompt(scene("a", 4)) == (
         "Fruit falls into the jar. Camera: extreme close shot, push in. Angle: low. "
+        f"{NO_TEXT} "
         'Voiceover, nobody in frame speaks: "Ten seconds."'
     )
 

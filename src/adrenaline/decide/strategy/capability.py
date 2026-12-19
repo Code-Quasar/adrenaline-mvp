@@ -4,6 +4,7 @@ Grounded in Understand's findings and the creative-strategy expertise; reasons
 to believe come only from the product profile.
 """
 
+from adrenaline.decide import checks
 from adrenaline.decide.strategy.schemas import Objective, Strategy, StrategyBrief
 from adrenaline.kernel.factory import Kernel
 from adrenaline.platform.reasoning.capability import ReasoningRuntime, ReasoningStep, read_prompt
@@ -11,13 +12,20 @@ from adrenaline.understand.audience.schemas import Awareness
 
 
 class StrategyStep(ReasoningStep[StrategyBrief, Strategy]):
-    version = "decide.strategy/1"
+    version = "decide.strategy/2"
     expected_output_tokens = 3000
     system = read_prompt(__file__, "system.md")
     skills = ("creative-strategy", "creative-strategy/references/angles-and-awareness.md")
 
     def prompt(self, brief: StrategyBrief) -> str:
         return "What Understand found:\n" + brief.understanding.model_dump_json(indent=2)
+
+    def review(self, brief: StrategyBrief, answer: Strategy) -> tuple[str, ...]:
+        source = checks.source_text(brief.understanding)
+        problems = checks.ungrounded("key message", answer.key_message, source)
+        for n, reason in enumerate(answer.reasons_to_believe, 1):
+            problems += checks.ungrounded(f"reason to believe {n}", reason, source)
+        return tuple(problems)
 
     def example(self, brief: StrategyBrief) -> Strategy:
         return Strategy(

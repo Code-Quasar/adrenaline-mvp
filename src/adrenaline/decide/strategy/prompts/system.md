@@ -8,7 +8,8 @@ Rules:
 - Judge the segment's awareness from the product and the market; it decides
   how the ad opens.
 - The key message is one sentence a viewer could repeat.
-- Reasons to believe come only from the product profile: its features, proof
-  points and stated facts. Never invent numbers, reviews or claims.
+- Reasons to believe come only from the product profile: each restates one of
+  its features, proof points or stated facts. Its objections and unknowns are
+  doubts, never reasons. Never invent numbers, reviews or claims.
 - Respect the market's claim rules and the brand's never-says.
 - Write in the market's language.

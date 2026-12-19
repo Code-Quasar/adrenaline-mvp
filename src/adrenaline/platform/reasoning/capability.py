@@ -185,6 +185,15 @@ class ReasoningStep[B, T: BaseModel](Step[B, T]):
         """
         return None
 
+    def review(self, brief: B, answer: T) -> tuple[str, ...]:
+        """What is wrong with an answer that fits the schema, found by plain code.
+
+        Each problem is one sentence the model can act on. When there are any,
+        the model answers once more with them listed; what is still wrong then
+        is recorded as the attempt's issues, not fatal.
+        """
+        return ()
+
     def placeholder(self, call: Call) -> T | None:
         return self.example(cast(B, call.brief))
 
@@ -224,7 +233,14 @@ class ReasoningStep[B, T: BaseModel](Step[B, T]):
             raise ConflictError("no reasoning model is configured; run it in plan mode")
         request = ReasoningRequest.model_validate(call.request)
         model = self._runtime.models.get(request.model)
+        brief = cast(B, call.brief)
         answer = await reasoner.answer(request, model, self.answer_schema())
+        problems = self.review(brief, answer.value)
+        if problems:
+            again = request.model_copy(update={"prompt": with_problems(request.prompt, problems)})
+            second = await reasoner.answer(again, model, self.answer_schema())
+            answer = combined(answer, second)
+            problems = self.review(brief, answer.value)
         stored = await self._runtime.media.put_bytes(
             self.output_key(call, ".json"), answer.value.model_dump_json(indent=2).encode()
         )
@@ -236,11 +252,40 @@ class ReasoningStep[B, T: BaseModel](Step[B, T]):
         facts = {
             "schema": request.schema_name,
             "answers": answer.attempts,
+            "reviewed": list(problems),
             "reported_cost_usd": str(answer.cost_usd) if answer.cost_usd is not None else None,
         }
         return Outcome(
-            OutcomeStatus.SUCCEEDED, stored=stored, probe=facts, usage=usage, value=answer.value
+            OutcomeStatus.SUCCEEDED,
+            stored=stored,
+            probe=facts,
+            usage=usage,
+            value=answer.value,
+            issues=list(problems),
         )
+
+
+def with_problems(prompt: str, problems: tuple[str, ...]) -> str:
+    listed = "\n".join(f"- {problem}" for problem in problems)
+    return (
+        f"{prompt}\n\nAn earlier answer to this had these problems. Answer again, in full, "
+        f"with every one of them fixed and nothing else made worse:\n{listed}"
+    )
+
+
+def combined[T: BaseModel](first: Reasoned[T], second: Reasoned[T]) -> Reasoned[T]:
+    """The second answer, billed for both."""
+    cost = None
+    if first.cost_usd is not None or second.cost_usd is not None:
+        cost = (first.cost_usd or Decimal(0)) + (second.cost_usd or Decimal(0))
+    return Reasoned(
+        second.value,
+        second.model,
+        first.input_tokens + second.input_tokens,
+        first.output_tokens + second.output_tokens,
+        cost,
+        first.attempts + second.attempts,
+    )
 
 
 def with_schema(system: str, schema: dict[str, Any]) -> str:

@@ -7,7 +7,7 @@ from adrenaline.platform.reasoning.capability import ReasoningRuntime, Reasoning
 
 
 class EditStep(ReasoningStep[DirectionBrief, Edit]):
-    version = "decide.edit/1"
+    version = "decide.edit/2"
     expected_output_tokens = 1500
     system = read_prompt(__file__, "system.md")
     skills = ("editing-and-storytelling", "editing-and-storytelling/references/edit-craft.md")

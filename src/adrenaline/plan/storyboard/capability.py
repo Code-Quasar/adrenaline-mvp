@@ -4,6 +4,7 @@ Drawn with the art-direction and editing expertise; it may only use the
 renders Make can do today, and every script beat is played by a scene.
 """
 
+from adrenaline.decide import checks
 from adrenaline.kernel.factory import Kernel
 from adrenaline.plan.storyboard.schemas import (
     Framing,
@@ -16,9 +17,14 @@ from adrenaline.plan.storyboard.schemas import (
 )
 from adrenaline.platform.reasoning.capability import ReasoningRuntime, ReasoningStep, read_prompt
 
+# The longest clip scene: past it a shot drags, and a long generation drifts.
+CLIP_MAX_S = 8.0
+# The video model's shortest clip; a shorter scene is billed as this long.
+CLIP_MIN_S = 3.0
+
 
 class StoryboardStep(ReasoningStep[StoryboardBrief, Storyboard]):
-    version = "plan.storyboard/1"
+    version = "plan.storyboard/2"
     expected_output_tokens = 4000
     system = read_prompt(__file__, "system.md")
     skills = (
@@ -30,6 +36,30 @@ class StoryboardStep(ReasoningStep[StoryboardBrief, Storyboard]):
 
     def prompt(self, brief: StoryboardBrief) -> str:
         return brief.model_dump_json(indent=2, exclude_none=True)
+
+    def review(self, brief: StoryboardBrief, answer: Storyboard) -> tuple[str, ...]:
+        understanding = brief.understanding
+        source = checks.source_text(understanding)
+        printed = checks.printed(understanding)
+        problems: list[str] = []
+        for scene in answer.scenes:
+            where = f"scene {scene.id}"
+            problems += checks.ungrounded(f"{where} voiceover", scene.voiceover, source)
+            problems += checks.ungrounded(f"{where} on-screen text", scene.on_screen_text, source)
+            problems += checks.text_in_frame(f"{where} action", scene.action, printed)
+            problems += checks.fits_time(where, scene.voiceover, scene.duration_s)
+            problems += checks.title_fits(where, scene.on_screen_text, scene.voiceover)
+            if scene.render is Render.CLIP and not CLIP_MIN_S <= scene.duration_s <= CLIP_MAX_S:
+                problems.append(
+                    f"{where}: a clip lasts {CLIP_MIN_S:g} to {CLIP_MAX_S:g} s, not "
+                    f"{scene.duration_s:g} s. Merge a short shot into its neighbour of the same "
+                    "beat, or split a long one"
+                )
+        lines = [
+            line for scene in answer.scenes for line in (scene.voiceover, scene.on_screen_text)
+        ]
+        problems += checks.one_address(understanding.market.language, lines)
+        return tuple(problems)
 
     def example(self, brief: StoryboardBrief) -> Storyboard:
         """One scene per beat, rendered the first way allowed, every one marked simulated."""
