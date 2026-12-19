@@ -32,7 +32,7 @@ async def test_builds_without_provider_credentials(repo_root: Path, tmp_path: Pa
     kernel = build_kernel(settings(repo_root, tmp_path), configure_logs=False)
     assert kernel.optional("platform.providers.google", GoogleProvider) is None
     assert not kernel.get("make.image", ImageStep).live  # plans, never sends
-    assert len(kernel.get("platform.catalog", ModelCatalog)) == 6
+    assert len(kernel.get("platform.catalog", ModelCatalog)) == 7
     assert kernel.get("platform.skills", SkillLibrary).version
     assert isinstance(kernel.get("studio.api", Console), Console)
     with pytest.raises(CapabilityUnavailableError):

@@ -59,6 +59,9 @@ class Settings(BaseSettings):
     # How hard Gemini thinks: low, medium, high (Google's default) or xhigh.
     # Thinking is billed as output, so it is most of a reasoning call's cost.
     llm_thinking_level: Literal["low", "medium", "high", "xhigh"] = "high"
+    # Catalog models a reasoning step answers on, in order, when the one before has no
+    # capacity (429): Gemini 4 is often refused to new pay-as-you-go projects.
+    llm_fallback_models: tuple[str, ...] = ("google/gemini-3.8-flash",)
     # Where Gemini reasons, when not `gcp_location`: models are served per location
     # (global, us, eu), and one location's shared capacity can be full while another's
     # is not.

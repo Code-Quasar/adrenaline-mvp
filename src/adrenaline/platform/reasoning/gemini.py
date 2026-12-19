@@ -6,14 +6,18 @@ back with the reply and are logged for a person watching the run, as with the
 interim endpoint's thinking.
 """
 
+import asyncio
 import json
+import logging
+from collections.abc import Awaitable, Callable
 from typing import Any
 
+from google.genai.client import AsyncClient
 from google.genai.interactions import Interaction
 from pydantic import BaseModel, ValidationError
 
 from adrenaline.platform.catalog.capability import ModelSpec, ReasoningLimits
-from adrenaline.platform.providers.errors import TransientProviderError
+from adrenaline.platform.providers.errors import RateLimitedError, TransientProviderError
 from adrenaline.platform.providers.google.interactions import translate
 from adrenaline.platform.providers.google.provider import GoogleProvider
 from adrenaline.platform.reasoning.capability import (
@@ -26,14 +30,34 @@ from adrenaline.platform.reasoning.capability import (
 )
 
 PROVIDER = "google"
+_log = logging.getLogger(__name__)
+
+# Pauses between tries when Google's shared capacity is full (429), on top of the
+# SDK's own quick retries. Capacity frees up in minutes, not seconds.
+CAPACITY_WAITS_S = (15.0, 30.0, 60.0, 90.0, 120.0)
+# When another model can answer instead: one try at each location.
+FALLBACK_WAITS_S = (5.0,)
+
+type Wait = Callable[[float], Awaitable[None]]
 
 
 class GeminiReasoner(Reasoner):
     def __init__(
-        self, provider: GoogleProvider, *, thinking_level: str, location: str | None = None
+        self,
+        provider: GoogleProvider,
+        *,
+        thinking_level: str,
+        location: str | None = None,
+        waits_s: tuple[float, ...] = CAPACITY_WAITS_S,
+        wait: Wait = asyncio.sleep,
     ) -> None:
-        self._client = provider.client_at(location)
+        # The location asked for first, then the provider's own: when one location's
+        # capacity is full, the other's often is not.
+        first, own = provider.reasoning_client(location), provider.reasoning_client()
+        self._clients = [first] if first is own else [first, own]
         self._thinking_level = thinking_level
+        self._waits_s = waits_s
+        self._wait = wait
 
     async def answer[T: BaseModel](
         self, request: ReasoningRequest, model: ModelSpec, schema: type[T]
@@ -74,19 +98,39 @@ class GeminiReasoner(Reasoner):
     async def _create(
         self, request: ReasoningRequest, model: ModelSpec, prompt: str, cap: int
     ) -> Interaction:
+        """One answer, waiting out full capacity in turn at each location."""
+        for n, pause in enumerate((*self._waits_s, None)):
+            client = self._clients[n % len(self._clients)]
+            try:
+                return await self._create_at(client, request, model, prompt, cap)
+            except RateLimitedError:
+                if pause is None:
+                    raise
+                _log.warning("gemini capacity full; trying again in %gs", pause)
+                await self._wait(pause)
+        raise AssertionError("unreachable")
+
+    async def _create_at(
+        self,
+        client: AsyncClient,
+        request: ReasoningRequest,
+        model: ModelSpec,
+        prompt: str,
+        cap: int,
+    ) -> Interaction:
         response_format: dict[str, Any] = {
             "type": "text",
             "mime_type": "application/json",
             "schema": request.json_schema,
         }
         try:
-            interaction = await self._client.interactions.create(
+            interaction = await client.interactions.create(
                 model=model.endpoint_name,
                 system_instruction=request.system,
                 input=prompt,
                 response_format=response_format,  # pyright: ignore[reportArgumentType]
                 generation_config={
-                    "thinking_level": self._thinking_level,
+                    "thinking_level": level_for(model, self._thinking_level),
                     "thinking_summaries": "auto",
                     "max_output_tokens": cap,
                 },
@@ -97,6 +141,14 @@ class GeminiReasoner(Reasoner):
         if not isinstance(interaction, Interaction):
             raise TransientProviderError("unexpected stream from create", provider=PROVIDER)
         return interaction
+
+
+def level_for(model: ModelSpec, wanted: str) -> str:
+    """The thinking level asked for, or the model's highest when it has no such level."""
+    levels = model.limits.thinking_levels if isinstance(model.limits, ReasoningLimits) else ()
+    if not levels or wanted in levels:
+        return wanted
+    return levels[-1]
 
 
 def billed(interaction: Interaction) -> tuple[int, int]:

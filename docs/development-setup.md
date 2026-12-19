@@ -145,7 +145,10 @@ the Interactions `response_format`, and thinking is billed as output.
 how hard it thinks, and `ADRENALINE_LLM_LOCATION` where it runs when not
 `ADRENALINE_GCP_LOCATION`: a location's shared capacity can be full (429
 "Resource exhausted") while another's is not, so `us` is a fallback for
-`global`. The interim `featherless/deepseek-v4-pro` still runs on its
+`global`. Gemini 4 is often refused to new pay-as-you-go projects, even on the
+priority tier, so a step refused for capacity answers on
+`ADRENALINE_LLM_FALLBACK_MODELS` (default `["google/gemini-3.8-flash"]`), priced
+as that model, and the refused model is skipped for ten minutes. The interim `featherless/deepseek-v4-pro` still runs on its
 OpenAI-compatible endpoint when `ADRENALINE_LLM_BASE_URL` and
 `ADRENALINE_LLM_API_KEY` are set. Without its provider, steps run only in plan
 mode.

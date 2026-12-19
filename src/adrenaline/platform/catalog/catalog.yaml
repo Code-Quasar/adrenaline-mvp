@@ -15,6 +15,24 @@ models:
       kind: reasoning
       context_window_tokens: 1048576
       default_max_output_tokens: 65536
+      thinking_levels: [low, medium, high, xhigh]
+
+  # The fallback when Gemini 4 has no capacity for the project (429). Stable;
+  # thinking levels low, medium (default) and high only.
+  - id: google/gemini-3.8-flash
+    provider: google
+    api_model: gemini-3.8-flash
+    display_name: Gemini 3.8 Flash
+    docs_url: https://docs.cloud.google.com/gemini/platform/models/gemini/3-8-flash
+    capabilities: [reasoning, function_calling, structured_output, media_understanding]
+    inputs: [text, image, video, audio, document]
+    outputs: [text]
+    max_concurrency: 16
+    limits:
+      kind: reasoning
+      context_window_tokens: 1048576
+      default_max_output_tokens: 65536
+      thinking_levels: [low, medium, high]
 
   - id: google/gemini-4-neon
     provider: google
@@ -29,6 +47,7 @@ models:
       kind: reasoning
       context_window_tokens: 1048576
       default_max_output_tokens: 65536
+      thinking_levels: [low, medium, high, xhigh]
 
   # The interim reasoning model, on Featherless's OpenAI-compatible API, kept as a
   # fallback to Gemini. Limits and prices from GET /v1/models.

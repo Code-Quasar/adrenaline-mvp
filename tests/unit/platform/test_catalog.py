@@ -18,6 +18,7 @@ def catalog() -> ModelCatalog:
 def test_shipped_catalog_loads(catalog: ModelCatalog) -> None:
     assert {m.id for m in catalog} == {
         "featherless/deepseek-v4-pro",
+        "google/gemini-3.8-flash",
         "google/gemini-4-hydrogen",
         "google/gemini-4-neon",
         "google/gemini-nano-banana-2.1",
@@ -40,6 +41,7 @@ def test_capability_lookup(catalog: ModelCatalog) -> None:
     reasoning = {m.id for m in catalog.with_capability(Capability.REASONING)}
     assert reasoning == {
         "featherless/deepseek-v4-pro",
+        "google/gemini-3.8-flash",
         "google/gemini-4-hydrogen",
         "google/gemini-4-neon",
     }

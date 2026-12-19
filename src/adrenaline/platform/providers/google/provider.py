@@ -2,10 +2,12 @@
 
 Models are called through the Gemini platform (`enterprise=True`), billed to
 the project's Cloud Billing account, with Google Cloud credentials rather
-than an AI Studio API key. Two clients share those credentials:
+than an AI Studio API key. Its clients share those credentials:
 
 - `client` keeps the SDK's default retries, for reasoning, analysis and
   status polls, where a repeated request costs little or nothing.
+- `reasoning_client` retries briefly, at a chosen location, so a model with no
+  capacity is left for a fallback rather than waited on.
 - `billable_client` never retries. The SDK otherwise resends a failed
   `interactions.create` up to four times on 408/409/429/5xx and on connection
   errors. For paid media generation that can start duplicate jobs, so
@@ -25,6 +27,8 @@ from google.oauth2 import service_account
 from adrenaline.platform.providers.google.storage import CloudStorage
 
 _SCOPES = ["https://www.googleapis.com/auth/cloud-platform"]
+# Tries per reasoning request, the SDK's quick backoff between them.
+REASONING_ATTEMPTS = 2
 
 
 def load_credentials(credentials_file: Path | None) -> Credentials:
@@ -75,17 +79,17 @@ class GoogleProvider:
     def client(self) -> AsyncClient:
         return self._client.aio
 
-    def client_at(self, location: str | None) -> AsyncClient:
-        """The retrying client, in another location than the provider's own.
+    def reasoning_client(self, location: str | None = None) -> AsyncClient:
+        """A client for reasoning, at `location` or the provider's own.
 
-        Models are served per location, and a location's shared capacity can be
-        full while another's is not.
+        It retries only briefly: when a model has no capacity, a fallback model
+        answers sooner than the SDK's long backoff would. Models are served per
+        location, and one location's capacity can be full while another's is not.
         """
-        if location is None or location == self._location:
-            return self.client
-        if location not in self._regional:
-            self._regional[location] = self._make(None, location)
-        return self._regional[location].aio
+        at = location or self._location
+        if at not in self._regional:
+            self._regional[at] = self._make(types.HttpRetryOptions(attempts=REASONING_ATTEMPTS), at)
+        return self._regional[at].aio
 
     @property
     def billable_client(self) -> AsyncClient:

@@ -59,6 +59,8 @@ class ReasoningLimits(FrozenSchema):
     kind: Literal["reasoning"]
     context_window_tokens: int = Field(gt=0)
     default_max_output_tokens: int = Field(gt=0)
+    # From least to most thinking; empty when the model takes no thinking level.
+    thinking_levels: tuple[str, ...] = ()
 
 
 class ImageLimits(FrozenSchema):

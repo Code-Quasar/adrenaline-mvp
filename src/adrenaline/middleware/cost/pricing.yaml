@@ -6,6 +6,14 @@ prices:
   - {model: google/gemini-4-hydrogen, unit: cached_input_tokens, usd_per_million: "0.075", effective_from: 2026-11-12, source: https://ai.google.dev/gemini-api/docs/pricing#gemini-4-hydrogen}
   - {model: google/gemini-4-hydrogen, unit: output_tokens, usd_per_million: "7.50", effective_from: 2026-11-12, source: https://ai.google.dev/gemini-api/docs/pricing#gemini-4-hydrogen}
 
+  # Gemini 3.8 Flash: an introductory price through 2026-12-31, then the list price.
+  - {model: google/gemini-3.8-flash, unit: input_tokens, usd_per_million: "0.75", effective_from: 2026-09-01, source: https://ai.google.dev/gemini-api/docs/pricing#gemini-3.8-flash}
+  - {model: google/gemini-3.8-flash, unit: cached_input_tokens, usd_per_million: "0.075", effective_from: 2026-09-01, source: https://ai.google.dev/gemini-api/docs/pricing#gemini-3.8-flash}
+  - {model: google/gemini-3.8-flash, unit: output_tokens, usd_per_million: "3.75", effective_from: 2026-09-01, source: https://ai.google.dev/gemini-api/docs/pricing#gemini-3.8-flash}
+  - {model: google/gemini-3.8-flash, unit: input_tokens, usd_per_million: "1.50", effective_from: 2027-01-01, source: https://ai.google.dev/gemini-api/docs/pricing#gemini-3.8-flash}
+  - {model: google/gemini-3.8-flash, unit: cached_input_tokens, usd_per_million: "0.15", effective_from: 2027-01-01, source: https://ai.google.dev/gemini-api/docs/pricing#gemini-3.8-flash}
+  - {model: google/gemini-3.8-flash, unit: output_tokens, usd_per_million: "7.50", effective_from: 2027-01-01, source: https://ai.google.dev/gemini-api/docs/pricing#gemini-3.8-flash}
+
   - {model: google/gemini-4-neon, unit: input_tokens, usd_per_million: "3.00", effective_from: 2026-11-18, source: https://ai.google.dev/gemini-api/docs/pricing#gemini-4-neon}
   - {model: google/gemini-4-neon, unit: cached_input_tokens, usd_per_million: "0.15", effective_from: 2026-11-18, source: https://ai.google.dev/gemini-api/docs/pricing#gemini-4-neon}
   - {model: google/gemini-4-neon, unit: output_tokens, usd_per_million: "15.00", effective_from: 2026-11-18, source: https://ai.google.dev/gemini-api/docs/pricing#gemini-4-neon}
