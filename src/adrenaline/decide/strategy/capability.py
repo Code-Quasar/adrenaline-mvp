@@ -1,0 +1,34 @@
+"""Decide > Strategy: the objective, the segment and the one angle the ad is built on.
+
+Grounded in Understand's findings and the creative-strategy expertise; reasons
+to believe come only from the product profile.
+"""
+
+from adrenaline.decide.strategy.schemas import Objective, Strategy, StrategyBrief
+from adrenaline.kernel.factory import Kernel
+from adrenaline.platform.reasoning.capability import ReasoningRuntime, ReasoningStep, read_prompt
+from adrenaline.understand.audience.schemas import Awareness
+
+
+class StrategyStep(ReasoningStep[StrategyBrief, Strategy]):
+    version = "decide.strategy/1"
+    expected_output_tokens = 3000
+    system = read_prompt(__file__, "system.md")
+    skills = ("creative-strategy", "creative-strategy/references/angles-and-awareness.md")
+
+    def prompt(self, brief: StrategyBrief) -> str:
+        return "What Understand found:\n" + brief.understanding.model_dump_json(indent=2)
+
+    def example(self, brief: StrategyBrief) -> Strategy:
+        return Strategy(
+            objective=Objective.CONVERSION,
+            segment="Simulated in plan mode: no model chose the segment.",
+            awareness=Awareness.PROBLEM_AWARE,
+            angle="Simulated in plan mode: no model chose the angle.",
+            key_message=f"Simulated: {brief.understanding.product.one_line}",
+            reasons_to_believe=("simulated in plan mode",),
+        )
+
+
+def build(kernel: Kernel) -> StrategyStep:
+    return StrategyStep(kernel.get("platform.reasoning", ReasoningRuntime))

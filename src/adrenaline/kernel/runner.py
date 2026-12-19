@@ -76,10 +76,13 @@ class Runner:
         call = self.call(step, actor, brief, mode=mode, node=node, cost=cost)
         return await self.chain.quote(call)
 
-    async def start(self, call: Call) -> UUID:
-        """Approve and record the attempt; returns its id. Quotes first if needed."""
+    async def start(self, call: Call) -> UUID | None:
+        """Approve and record the attempt; returns its id. Quotes first if needed.
+
+        Free work is not recorded in the ledger, so it has no attempt id: None.
+        """
         await self.chain.start(call)
-        if call.attempt_id is None:
+        if call.attempt_id is None and call.cost is not CostClass.FREE:
             raise RuntimeError("the ledger did not record the attempt")
         return call.attempt_id
 

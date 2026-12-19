@@ -255,7 +255,7 @@
       "layer": "decide",
       "area": "feature",
       "parent": null,
-      "status": "planned",
+      "status": "partial",
       "rank": 3,
       "hands_on": "Decision"
     },
@@ -393,11 +393,22 @@
       "layer": "decide",
       "area": "feature",
       "parent": "decide",
-      "status": "planned",
+      "status": "working",
       "cost": "reasoning",
-      "depends_on": [],
-      "consumes": [],
-      "produces": [],
+      "depends_on": [
+        "decide.output",
+        "decide.strategy",
+        "platform.reasoning",
+        "understand"
+      ],
+      "consumes": [
+        "Understanding",
+        "Strategy",
+        "Output"
+      ],
+      "produces": [
+        "Format"
+      ],
       "settings": [],
       "partial": null
     },
@@ -409,11 +420,20 @@
       "layer": "decide",
       "area": "feature",
       "parent": "decide",
-      "status": "planned",
+      "status": "working",
       "cost": "reasoning",
-      "depends_on": [],
-      "consumes": [],
-      "produces": [],
+      "depends_on": [
+        "decide.strategy",
+        "platform.reasoning",
+        "understand"
+      ],
+      "consumes": [
+        "Understanding",
+        "Strategy"
+      ],
+      "produces": [
+        "Hook"
+      ],
       "settings": [],
       "partial": null
     },
@@ -441,13 +461,19 @@
       "layer": "decide",
       "area": "feature",
       "parent": "decide",
-      "status": "planned",
+      "status": "working",
       "cost": "free",
       "depends_on": [
+        "understand.brand",
         "understand.market"
       ],
-      "consumes": [],
-      "produces": [],
+      "consumes": [
+        "MarketProfile",
+        "BrandKit"
+      ],
+      "produces": [
+        "Output"
+      ],
       "settings": [],
       "partial": null
     },
@@ -491,11 +517,24 @@
       "layer": "decide",
       "area": "feature",
       "parent": "decide",
-      "status": "planned",
+      "status": "working",
       "cost": "reasoning",
-      "depends_on": [],
-      "consumes": [],
-      "produces": [],
+      "depends_on": [
+        "decide.format",
+        "decide.hook",
+        "decide.strategy",
+        "platform.reasoning",
+        "understand"
+      ],
+      "consumes": [
+        "Understanding",
+        "Strategy",
+        "Format",
+        "Hook"
+      ],
+      "produces": [
+        "Script"
+      ],
       "settings": [],
       "partial": null
     },
@@ -507,13 +546,19 @@
       "layer": "decide",
       "area": "feature",
       "parent": "decide",
-      "status": "planned",
+      "status": "working",
       "cost": "reasoning",
       "depends_on": [
+        "platform.reasoning",
+        "understand",
         "understand.audience"
       ],
-      "consumes": [],
-      "produces": [],
+      "consumes": [
+        "Understanding"
+      ],
+      "produces": [
+        "Strategy"
+      ],
       "settings": [],
       "partial": null
     },
@@ -613,7 +658,7 @@
       "layer": "plan",
       "area": "feature",
       "parent": null,
-      "status": "planned",
+      "status": "partial",
       "rank": 4,
       "hands_on": "ProductionPlan"
     },
@@ -625,11 +670,20 @@
       "layer": "plan",
       "area": "feature",
       "parent": "plan",
-      "status": "planned",
+      "status": "working",
       "cost": "reasoning",
-      "depends_on": [],
-      "consumes": [],
-      "produces": [],
+      "depends_on": [
+        "plan.storyboard",
+        "platform.reasoning",
+        "understand"
+      ],
+      "consumes": [
+        "Understanding",
+        "Storyboard"
+      ],
+      "produces": [
+        "Continuity"
+      ],
       "settings": [],
       "partial": null
     },
@@ -657,11 +711,19 @@
       "layer": "plan",
       "area": "feature",
       "parent": "plan",
-      "status": "planned",
+      "status": "working",
       "cost": "free",
-      "depends_on": [],
-      "consumes": [],
-      "produces": [],
+      "depends_on": [
+        "make.image",
+        "make.video",
+        "plan.storyboard"
+      ],
+      "consumes": [
+        "Storyboard"
+      ],
+      "produces": [
+        "Routing"
+      ],
       "settings": [],
       "partial": null
     },
@@ -689,11 +751,20 @@
       "layer": "plan",
       "area": "feature",
       "parent": "plan",
-      "status": "planned",
+      "status": "working",
       "cost": "reasoning",
-      "depends_on": [],
-      "consumes": [],
-      "produces": [],
+      "depends_on": [
+        "decide",
+        "platform.reasoning",
+        "understand"
+      ],
+      "consumes": [
+        "Understanding",
+        "CreativeBrief"
+      ],
+      "produces": [
+        "Storyboard"
+      ],
       "settings": [],
       "partial": null
     },
@@ -1382,12 +1453,13 @@
         "platform.assets",
         "platform.catalog",
         "platform.providers",
-        "platform.providers.openai_compat"
+        "platform.providers.openai_compat",
+        "platform.skills"
       ],
       "consumes": [],
       "produces": [],
       "settings": [],
-      "partial": "no tools, images or skills context yet; one OpenAI-compatible provider"
+      "partial": "no tools or images yet; one OpenAI-compatible provider"
     },
     {
       "id": "platform.skills",
@@ -1426,8 +1498,68 @@
   ],
   "edges": [
     {
+      "source": "decide.format",
+      "target": "decide.output"
+    },
+    {
+      "source": "decide.format",
+      "target": "decide.strategy"
+    },
+    {
+      "source": "decide.format",
+      "target": "platform.reasoning"
+    },
+    {
+      "source": "decide.format",
+      "target": "understand"
+    },
+    {
+      "source": "decide.hook",
+      "target": "decide.strategy"
+    },
+    {
+      "source": "decide.hook",
+      "target": "platform.reasoning"
+    },
+    {
+      "source": "decide.hook",
+      "target": "understand"
+    },
+    {
+      "source": "decide.output",
+      "target": "understand.brand"
+    },
+    {
       "source": "decide.output",
       "target": "understand.market"
+    },
+    {
+      "source": "decide.script",
+      "target": "decide.format"
+    },
+    {
+      "source": "decide.script",
+      "target": "decide.hook"
+    },
+    {
+      "source": "decide.script",
+      "target": "decide.strategy"
+    },
+    {
+      "source": "decide.script",
+      "target": "platform.reasoning"
+    },
+    {
+      "source": "decide.script",
+      "target": "understand"
+    },
+    {
+      "source": "decide.strategy",
+      "target": "platform.reasoning"
+    },
+    {
+      "source": "decide.strategy",
+      "target": "understand"
     },
     {
       "source": "decide.strategy",
@@ -1522,6 +1654,42 @@
       "target": "platform.media"
     },
     {
+      "source": "plan.continuity",
+      "target": "plan.storyboard"
+    },
+    {
+      "source": "plan.continuity",
+      "target": "platform.reasoning"
+    },
+    {
+      "source": "plan.continuity",
+      "target": "understand"
+    },
+    {
+      "source": "plan.router",
+      "target": "make.image"
+    },
+    {
+      "source": "plan.router",
+      "target": "make.video"
+    },
+    {
+      "source": "plan.router",
+      "target": "plan.storyboard"
+    },
+    {
+      "source": "plan.storyboard",
+      "target": "decide"
+    },
+    {
+      "source": "plan.storyboard",
+      "target": "platform.reasoning"
+    },
+    {
+      "source": "plan.storyboard",
+      "target": "understand"
+    },
+    {
       "source": "platform.generation",
       "target": "platform.assets"
     },
@@ -1560,6 +1728,10 @@
     {
       "source": "platform.reasoning",
       "target": "platform.providers.openai_compat"
+    },
+    {
+      "source": "platform.reasoning",
+      "target": "platform.skills"
     },
     {
       "source": "platform.tenancy",
@@ -1643,8 +1815,8 @@
     }
   ],
   "counts": {
-    "working": 17,
+    "working": 25,
     "partial": 4,
-    "planned": 49
+    "planned": 41
   }
 }

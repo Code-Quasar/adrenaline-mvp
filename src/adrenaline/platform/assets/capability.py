@@ -84,6 +84,10 @@ class LocalMediaStore:
     async def delete(self, key: str) -> None:
         await asyncio.to_thread(self._path(key).unlink, missing_ok=True)
 
+    def path(self, key: str) -> Path:
+        """Where a stored object is on disk, for tools that read files (ffmpeg, compilers)."""
+        return self._path(key)
+
     def _path(self, key: str) -> Path:
         return self._root / validate_key(key)
 

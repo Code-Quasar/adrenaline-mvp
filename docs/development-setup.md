@@ -213,6 +213,36 @@ any section types already designed there. What a step consumes and produces is
 read from those types: its result, and the sections its brief holds (or the
 brief itself). The map shows it, and `check` fails when a manifest disagrees.
 
+Steps make layers. Each branch that runs as a whole defines its layer in
+`<branch>/layer.py` (`kernel/layer.py`: `Layer[In, Out]`), taking what the
+branch before it handed on and building its own handoff; `kernel.engine` runs
+the branches in order. Every step a layer runs goes through one `Run`: one
+merchant, one mode and one budget. The run prices steps through the chain
+and refuses any set that would go over the budget before one of them starts;
+steps that do not depend on each other run together. In plan mode every paid
+step and reasoning call is simulated (reasoning steps hand on their `example`,
+clips a labelled placeholder of the right shape and length), so a whole layer
+can be tried for $0. Today four branches have layers:
+
+- **Understand**: Product → `Understanding`.
+- **Decide**: strategy and output, then format and hook, then script →
+  `Decision` (which carries the `Understanding` it was decided from).
+- **Plan**: storyboard, then continuity and router → a `ProductionPlan`, each
+  scene priced by quoting the Make step that will render it.
+- **Make**: each person's keyframe first; then every scene, given the
+  keyframes of the people in it and the product photos when the product is in
+  frame; a linked scene starts from the last frame of the one before →
+  `Production`.
+
+A reasoning step names the creative expertise it draws on in `skills`
+(`skills/<skill>` or one of its references); it is added after the step's own
+instructions:
+
+```bash
+uv run python -m adrenaline.studio.lab layer understand material.json --to make --plan
+uv run python -m adrenaline.studio.lab layer make plan.json --max-usd 1.00
+```
+
 Imports go from app to features and middleware, and from both to platform.
 Features never import middleware, and the platform imports neither.
 `tests/unit/kernel/test_rules.py` checks every manifest against the source and

@@ -128,6 +128,13 @@ def brief(**changes: Any) -> dict[str, Any]:
     return data
 
 
+UNDERSTANDING: dict[str, Any] = {
+    "product": PRODUCT,
+    "product_photos": ["ws/blender.png"],
+    "market": {"country": "US", "language": "en-US", "currency": "USD", "platforms": ["tiktok"]},
+}
+
+
 def plan(**changes: Any) -> dict[str, Any]:
     data: dict[str, Any] = {
         "variant": "a",
@@ -162,7 +169,7 @@ def plan(**changes: Any) -> dict[str, Any]:
             ]
         },
         "continuity": {
-            "identities": [{"person": "mia"}],
+            "identities": [{"person": "mia", "look": "short dark hair, trench coat"}],
             "links": [{"after": "s1", "scene": "s2"}],
         },
         "routes": [
@@ -186,19 +193,10 @@ def plan(**changes: Any) -> dict[str, Any]:
 
 
 def test_one_ad_flows_through_every_handoff() -> None:
-    understanding = Understanding.model_validate(
-        {
-            "product": PRODUCT,
-            "product_photos": ["ws/blender.png"],
-            "market": {
-                "country": "US",
-                "language": "en-US",
-                "currency": "USD",
-                "platforms": ["tiktok"],
-            },
-        }
+    understanding = Understanding.model_validate(UNDERSTANDING)
+    decision = Decision.model_validate(
+        {"understanding": UNDERSTANDING, "variations": section({"count": 1}), "briefs": [brief()]}
     )
-    decision = Decision.model_validate({"variations": section({"count": 1}), "briefs": [brief()]})
     made = ProductionPlan.model_validate(plan())
     production = Production.model_validate(
         {
@@ -241,7 +239,9 @@ def test_one_ad_flows_through_every_handoff() -> None:
     )
     assert understanding.product.name == "Pocket Blender"
     assert decision.briefs[0].locked() == ["cast"]
-    assert decision.briefs[0].cast.source is Source.MERCHANT
+    cast = decision.briefs[0].cast
+    assert cast is not None
+    assert cast.source is Source.MERCHANT
     assert made.estimate_usd == Decimal("0.77")
     assert not production.simulated
     assert review.retry_scenes() == ["s2"]
@@ -285,7 +285,13 @@ def test_the_script_opens_with_the_hook() -> None:
 
 def test_a_decision_has_one_brief_per_variation() -> None:
     with pytest.raises(ValidationError, match="2 variations asked, 1 briefs"):
-        Decision.model_validate({"variations": section({"count": 2}), "briefs": [brief()]})
+        Decision.model_validate(
+            {
+                "understanding": UNDERSTANDING,
+                "variations": section({"count": 2}),
+                "briefs": [brief()],
+            }
+        )
 
 
 def test_every_scene_is_routed_once() -> None:
@@ -294,7 +300,10 @@ def test_every_scene_is_routed_once() -> None:
 
 
 def test_a_scene_starts_only_from_an_earlier_one() -> None:
-    links = {"links": [{"after": "s2", "scene": "s1"}]}
+    links = {
+        "identities": [{"person": "mia", "look": "short dark hair"}],
+        "links": [{"after": "s2", "scene": "s1"}],
+    }
     with pytest.raises(ValidationError, match="cannot start from s2"):
         ProductionPlan.model_validate(plan(continuity=links))
 
@@ -330,3 +339,8 @@ def test_a_reference_is_a_file_or_a_url() -> None:
     both = {"kind": "image", "key": "k", "url": "https://x", "take": ["style"]}
     with pytest.raises(ValidationError, match="not both"):
         Understanding.model_validate({"product": PRODUCT, "market": market, "references": [both]})
+
+
+def test_everyone_a_scene_casts_has_an_identity() -> None:
+    with pytest.raises(ValidationError, match=r"casts \['mia'\], who have no identity"):
+        ProductionPlan.model_validate(plan(continuity={}))

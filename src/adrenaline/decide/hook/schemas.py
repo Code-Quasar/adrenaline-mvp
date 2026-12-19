@@ -4,7 +4,9 @@ from enum import StrEnum
 
 from pydantic import Field
 
+from adrenaline.decide.strategy.schemas import Strategy
 from adrenaline.kernel.contract import FrozenSchema
+from adrenaline.understand.handoff import Understanding
 
 
 class HookKind(StrEnum):
@@ -22,3 +24,10 @@ class Hook(FrozenSchema):
     line: str | None = Field(description="What is said or shown as text; null for a silent hook.")
     visual: str = Field(description="What the viewer sees in the first seconds.")
     seconds: float = Field(gt=0, le=3, description="How long the hook lasts.")
+
+
+class HookBrief(FrozenSchema):
+    """What the opening is written from: the product and the strategy."""
+
+    understanding: Understanding
+    strategy: Strategy

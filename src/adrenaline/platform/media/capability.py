@@ -7,6 +7,7 @@ the two after every output.
 import asyncio
 import json
 import shutil
+import tempfile
 from dataclasses import dataclass
 from fractions import Fraction
 from pathlib import Path
@@ -114,3 +115,89 @@ def parse_probe(report: dict[str, Any]) -> MediaProbe:
         has_audio=audio is not None,
         audio_codec=str(audio.get("codec_name")) if audio is not None else None,
     )
+
+
+# Plan-mode clips: small, dark, silent but with an audio track, like a real clip.
+_PLACEHOLDER_LONG_SIDE = 320
+_PLACEHOLDER_COLOR = "0x262622"
+
+
+async def placeholder_clip(aspect_ratio: str, seconds: float) -> tuple[bytes, int, int]:
+    """A labelled stand-in for a clip that was simulated: the right shape and length."""
+    executable = shutil.which("ffmpeg")
+    if executable is None:
+        raise ProbeError("ffmpeg is not installed")
+    width_part, _, height_part = aspect_ratio.partition(":")
+    ratio = int(width_part) / int(height_part)
+    long_side = _PLACEHOLDER_LONG_SIDE
+    width, height = (
+        (long_side, round(long_side / ratio))
+        if ratio >= 1
+        else (
+            round(long_side * ratio),
+            long_side,
+        )
+    )
+    width, height = width - width % 2, height - height % 2  # the encoder wants even sizes
+    with tempfile.TemporaryDirectory() as tmp:
+        out = Path(tmp) / "placeholder.mp4"
+        process = await asyncio.create_subprocess_exec(
+            executable,
+            "-v",
+            "error",
+            "-f",
+            "lavfi",
+            "-i",
+            f"color=c={_PLACEHOLDER_COLOR}:s={width}x{height}:d={seconds}:r=24",
+            "-f",
+            "lavfi",
+            "-i",
+            "anullsrc=r=48000:cl=stereo",
+            "-t",
+            str(seconds),
+            "-c:v",
+            "libx264",
+            "-pix_fmt",
+            "yuv420p",
+            "-c:a",
+            "aac",
+            "-shortest",
+            str(out),
+            stdout=asyncio.subprocess.PIPE,
+            stderr=asyncio.subprocess.PIPE,
+        )
+        _, stderr = await process.communicate()
+        if process.returncode != 0:
+            raise ProbeError(f"ffmpeg failed: {stderr.decode(errors='replace').strip()}")
+        return out.read_bytes(), width, height
+
+
+async def last_frame(video: Path) -> bytes:
+    """The clip's last frame as PNG, for the next scene to start from."""
+    executable = shutil.which("ffmpeg")
+    if executable is None:
+        raise ProbeError("ffmpeg is not installed")
+    process = await asyncio.create_subprocess_exec(
+        executable,
+        "-v",
+        "error",
+        "-sseof",
+        "-0.25",
+        "-i",
+        str(video),
+        "-update",
+        "1",
+        "-frames:v",
+        "1",
+        "-f",
+        "image2",
+        "-c:v",
+        "png",
+        "pipe:1",
+        stdout=asyncio.subprocess.PIPE,
+        stderr=asyncio.subprocess.PIPE,
+    )
+    stdout, stderr = await process.communicate()
+    if process.returncode != 0 or not stdout:
+        raise ProbeError(f"ffmpeg could not read the last frame: {stderr.decode(errors='replace')}")
+    return stdout

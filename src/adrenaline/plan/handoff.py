@@ -5,6 +5,7 @@ from typing import Self
 
 from pydantic import Field, model_validator
 
+from adrenaline.decide.output.schemas import AspectRatio
 from adrenaline.kernel.contract import FrozenSchema
 from adrenaline.plan.continuity.schemas import Continuity
 from adrenaline.plan.router.schemas import Route
@@ -13,6 +14,9 @@ from adrenaline.plan.storyboard.schemas import Storyboard
 
 class ProductionPlan(FrozenSchema):
     variant: str = Field(description="The brief this plan makes.")
+    aspect_ratio: AspectRatio = Field(
+        default="9:16", description="The frame every scene is made in."
+    )
     storyboard: Storyboard
     continuity: Continuity = Continuity()
     routes: tuple[Route, ...]
@@ -23,6 +27,11 @@ class ProductionPlan(FrozenSchema):
         routed = [route.scene for route in self.routes]
         if sorted(routed) != sorted(scenes):
             raise ValueError("every scene needs exactly one route")
+        people = {identity.person for identity in self.continuity.identities}
+        for scene in self.storyboard.scenes:
+            unknown = set(scene.cast) - people
+            if unknown:
+                raise ValueError(f"scene {scene.id} casts {sorted(unknown)}, who have no identity")
         order = [scene.id for scene in self.storyboard.scenes]
         for link in self.continuity.links:
             if link.after not in scenes or link.scene not in scenes:

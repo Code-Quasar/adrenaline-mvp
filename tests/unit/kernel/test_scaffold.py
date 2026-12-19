@@ -90,13 +90,13 @@ def test_implement_makes_a_feature_a_reasoning_step(scaffold: Scaffold) -> None:
 
 
 def test_a_designed_section_becomes_the_step_result(scaffold: Scaffold) -> None:
-    schemas = scaffold.root / "decide" / "hook" / "schemas.py"
+    schemas = scaffold.root / "decide" / "proof" / "schemas.py"
     designed = schemas.read_text()
-    scaffold.implement("decide.hook", StepKind.REASONING)
+    scaffold.implement("decide.proof", StepKind.REASONING)
     text = schemas.read_text()
-    assert text.startswith(designed.rstrip("\n"))  # the Hook section is kept as designed
-    assert text.count("class Hook(") == 1
-    assert "class HookBrief(FrozenSchema):" in text
+    assert text.startswith(designed.rstrip("\n"))  # the Proof section is kept as designed
+    assert text.count("class Proof(") == 1
+    assert "class ProofBrief(FrozenSchema):" in text
 
 
 @pytest.mark.parametrize(

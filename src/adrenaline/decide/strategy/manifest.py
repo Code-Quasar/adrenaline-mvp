@@ -7,5 +7,11 @@ MANIFEST = CapabilityManifest(
         "the ad carries."
     ),
     cost=CostClass.REASONING,
-    depends_on=("understand.audience",),
+    depends_on=(
+        "platform.reasoning",
+        "understand",
+        "understand.audience",
+    ),
+    consumes=("Understanding",),
+    produces=("Strategy",),
 )

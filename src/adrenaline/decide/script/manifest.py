@@ -7,4 +7,18 @@ MANIFEST = CapabilityManifest(
         " language mix."
     ),
     cost=CostClass.REASONING,
+    depends_on=(
+        "decide.format",
+        "decide.hook",
+        "decide.strategy",
+        "platform.reasoning",
+        "understand",
+    ),
+    consumes=(
+        "Understanding",
+        "Strategy",
+        "Format",
+        "Hook",
+    ),
+    produces=("Script",),
 )

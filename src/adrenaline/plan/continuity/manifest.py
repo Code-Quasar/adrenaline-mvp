@@ -7,4 +7,14 @@ MANIFEST = CapabilityManifest(
         " references."
     ),
     cost=CostClass.REASONING,
+    depends_on=(
+        "plan.storyboard",
+        "platform.reasoning",
+        "understand",
+    ),
+    consumes=(
+        "Understanding",
+        "Storyboard",
+    ),
+    produces=("Continuity",),
 )

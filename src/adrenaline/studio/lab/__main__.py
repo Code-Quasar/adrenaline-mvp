@@ -27,6 +27,7 @@ from adrenaline.kernel import modes
 from adrenaline.kernel.chain import Call, Work
 from adrenaline.kernel.contract import CostClass
 from adrenaline.kernel.factory import CapabilityUnavailableError, Kernel
+from adrenaline.kernel.layer import Run
 from adrenaline.kernel.modes import Mode
 from adrenaline.make.image.capability import ImageStep
 from adrenaline.make.image.schemas import KeyframeBrief
@@ -85,6 +86,17 @@ def parse_args(argv: list[str]) -> argparse.Namespace:
     product.add_argument(
         "--plan", action="store_true", help="record the request and its price, ask nothing ($0)"
     )
+
+    layer = commands.add_parser(
+        "layer", help="run one branch of the engine as a layer, from a JSON file of its input"
+    )
+    layer.add_argument("branch", help="understand, decide, plan, make or evaluate")
+    layer.add_argument("given", type=Path, help="JSON file of what the layer takes in")
+    layer.add_argument("--to", help="run on through the branches up to this one")
+    layer.add_argument("--max-usd", type=Decimal, default=Decimal("0"), help="the run's budget")
+    layer.add_argument(
+        "--plan", action="store_true", help="simulate every paid step and reasoning call ($0)"
+    )
     return parser.parse_args(argv)
 
 
@@ -124,6 +136,8 @@ async def quoted(kernel: Kernel, step: Work, brief: object) -> Call:
 async def run_call(kernel: Kernel, call: Call) -> AttemptView:
     """Approve and record the attempt, then run it, all through the middleware."""
     attempt_id = await kernel.runner.start(call)
+    if attempt_id is None:
+        raise RuntimeError(f"{call.node} is free work; it has no attempt to report")
     print(f"attempt   {attempt_id} {'simulating' if call.simulated else 'sending'}...")
     await kernel.runner.run(call)
     ledger = kernel.get("middleware.ledger", Ledger)
@@ -285,6 +299,23 @@ async def run_product(args: argparse.Namespace, kernel: Kernel) -> int:
     return report(kernel, view)
 
 
+async def run_layer(args: argparse.Namespace, kernel: Kernel) -> int:
+    """One branch (or several, with --to), start to handoff, on one run and one budget."""
+    layer = kernel.engine.layer(args.branch)
+    given_type: type[BaseModel] = layer.given_type()
+    given = given_type.model_validate_json(args.given.read_text(encoding="utf-8"))
+    run = Run(kernel.runner, await lab_actor(kernel), modes.current(), budget_usd=args.max_usd)
+    try:
+        handoff = await kernel.engine.run(run, given, start=args.branch, stop=args.to)
+    finally:
+        for ran in run.ran:
+            note = " (simulated)" if ran.simulated else ""
+            print(f"step      {ran.node:22} {ran.status}{note}  est ${ran.estimate_usd}")
+        print(f"committed ${run.committed_usd} of ${run.budget_usd}")
+    print(handoff.model_dump_json(indent=2))
+    return 0
+
+
 async def main(argv: list[str]) -> int:
     args = parse_args(argv)
     kernel = build_kernel(Settings())  # pyright: ignore[reportCallIssue]
@@ -310,6 +341,8 @@ async def _dispatch(args: argparse.Namespace, kernel: Kernel) -> int:
             return await run_omni(args, kernel)
         case "product":
             return await run_product(args, kernel)
+        case "layer":
+            return await run_layer(args, kernel)
         case _:
             trace.attach(args.attempt_id)
             return await run_resume(args, kernel)

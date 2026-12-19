@@ -1,8 +1,10 @@
 """What Decide hands to Plan: one variant of the ad, every creative choice made.
 
 Each section is a `SettingValue`, so the brief says who chose it and whether it
-is locked. The checks here are the ones no single feature can make, because
-they span sections.
+is locked. Strategy, hook, format, script and output are always decided; a
+section left `None` is not decided yet, and the branches after Decide use
+their own default for it. The checks here are the ones no single feature can
+make, because they span sections.
 """
 
 from typing import Self
@@ -26,6 +28,7 @@ from adrenaline.decide.variations.schemas import Variations
 from adrenaline.decide.voice.schemas import Delivery, Voice
 from adrenaline.kernel.choices import SettingValue
 from adrenaline.kernel.contract import FrozenSchema
+from adrenaline.understand.handoff import Understanding
 
 # How far the script may run from the format's length, in seconds.
 DURATION_SLACK_S = 1.5
@@ -35,18 +38,18 @@ class CreativeBrief(FrozenSchema):
     variant: str = Field(default="a", pattern=r"^[a-z0-9_]+$")
     strategy: SettingValue[Strategy]
     hook: SettingValue[Hook]
-    offer: SettingValue[Offer]
-    proof: SettingValue[Proof]
     format: SettingValue[Format]
     script: SettingValue[Script]
-    cast: SettingValue[Cast]
-    voice: SettingValue[Voice]
-    environment: SettingValue[Environment]
-    style: SettingValue[Style]
-    product_shots: SettingValue[ProductShots]
-    edit: SettingValue[Edit]
-    captions: SettingValue[Captions]
     output: SettingValue[Output]
+    offer: SettingValue[Offer] | None = None
+    proof: SettingValue[Proof] | None = None
+    cast: SettingValue[Cast] | None = None
+    voice: SettingValue[Voice] | None = None
+    environment: SettingValue[Environment] | None = None
+    style: SettingValue[Style] | None = None
+    product_shots: SettingValue[ProductShots] | None = None
+    edit: SettingValue[Edit] | None = None
+    captions: SettingValue[Captions] | None = None
 
     @model_validator(mode="after")
     def _consistent(self) -> Self:
@@ -55,11 +58,13 @@ class CreativeBrief(FrozenSchema):
             raise ValueError(
                 f"the script runs {script.duration_s:g}s but the format is {format_.duration_s}s"
             )
-        people = self.cast.value.ids()
+        people = self.cast.value.ids() if self.cast is not None else set[str]()
         for beat in script.beats:
             unknown = set(beat.cast) - people
             if unknown:
                 raise ValueError(f"beat {beat.id} casts {sorted(unknown)}, who are not in the cast")
+        if self.voice is None:
+            return self
         speaks = any(beat.voiceover for beat in script.beats)
         if speaks and self.voice.value.delivery is Delivery.NONE:
             raise ValueError("the script has voiceover but the voice delivery is none")
@@ -73,8 +78,9 @@ class CreativeBrief(FrozenSchema):
 
 
 class Decision(FrozenSchema):
-    """Everything Decide hands on: one brief per variant."""
+    """Everything Decide hands on: one brief per variant, and what it was decided from."""
 
+    understanding: Understanding
     variations: SettingValue[Variations]
     briefs: tuple[CreativeBrief, ...] = Field(min_length=1)
 

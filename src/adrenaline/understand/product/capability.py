@@ -8,13 +8,28 @@ claim in an ad is a legal and trust problem.
 
 from adrenaline.kernel.factory import Kernel
 from adrenaline.platform.reasoning.capability import ReasoningRuntime, ReasoningStep, read_prompt
-from adrenaline.understand.product.schemas import ProductProfile, ProductSource
+from adrenaline.understand.product.schemas import ProductLook, ProductProfile, ProductSource
 
 
 class ProductStep(ReasoningStep[ProductSource, ProductProfile]):
     version = "understand.product/1"
     expected_output_tokens = 4000
     system = read_prompt(__file__, "system.md")
+
+    def example(self, brief: ProductSource) -> ProductProfile:
+        """Plan mode: a profile that says it was simulated, never one that looks real."""
+        return ProductProfile(
+            name=brief.name or "Product",
+            category="simulated",
+            one_line="Simulated in plan mode: no model read the source.",
+            features=[],
+            benefits=[],
+            price=None,
+            proof_points=[],
+            objections=[],
+            look=ProductLook(shape="unknown", colours=[], materials=[], distinctive_details=[]),
+            unknowns=["everything: this profile was simulated in plan mode"],
+        )
 
     def prompt(self, brief: ProductSource) -> str:
         lines = [

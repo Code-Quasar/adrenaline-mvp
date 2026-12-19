@@ -61,7 +61,7 @@ def test_types_are_found_through_a_kind() -> None:
 
 
 def test_a_kind_alone_has_no_types() -> None:
-    with pytest.raises(TypeError, match="brief and result"):
+    with pytest.raises(TypeError, match="does not say its Step types"):
         Kind.result_type()
 
 

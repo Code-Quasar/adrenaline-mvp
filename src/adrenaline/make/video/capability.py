@@ -21,8 +21,8 @@ from adrenaline.platform.catalog.capability import (
     ModelSpec,
     video_output_usage,
 )
-from adrenaline.platform.generation.capability import JobSnapshot, JobStep
-from adrenaline.platform.media.capability import Expectation
+from adrenaline.platform.generation.capability import JobSnapshot, JobStep, MediaKind, StandIn
+from adrenaline.platform.media.capability import Expectation, placeholder_clip
 from adrenaline.platform.providers.errors import ProviderError
 from adrenaline.platform.providers.google.omni import OmniAdapter, OmniRequest
 from adrenaline.platform.providers.google.provider import GoogleProvider
@@ -81,6 +81,11 @@ class VideoStep(JobStep[ClipBrief, OmniRequest]):
     def units(self, model: ModelSpec, request: OmniRequest) -> Mapping[BillingUnit, int]:
         """The billable video output. Input is a few cents at most."""
         return video_output_usage(model, request.duration_s, request.resolution)
+
+    async def stand_in(self, request: OmniRequest) -> StandIn:
+        seconds = request.duration_s
+        data, width, height = await placeholder_clip(request.aspect_ratio, seconds)
+        return StandIn(data, ".simulated.mp4", width, height, MediaKind.VIDEO, seconds)
 
     def expectation(self, request: OmniRequest) -> Expectation:
         return Expectation(

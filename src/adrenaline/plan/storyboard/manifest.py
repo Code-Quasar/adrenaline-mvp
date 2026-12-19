@@ -7,4 +7,14 @@ MANIFEST = CapabilityManifest(
         "merchant edits."
     ),
     cost=CostClass.REASONING,
+    depends_on=(
+        "decide",
+        "platform.reasoning",
+        "understand",
+    ),
+    consumes=(
+        "Understanding",
+        "CreativeBrief",
+    ),
+    produces=("Storyboard",),
 )

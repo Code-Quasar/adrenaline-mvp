@@ -59,7 +59,7 @@ class ImageStep(MediaStep[KeyframeBrief, ImageRequest]):
     def expectation(self, request: ImageRequest) -> Expectation:
         return Expectation(aspect_ratio=request.aspect_ratio)
 
-    def stand_in(self, request: ImageRequest) -> StandIn:
+    async def stand_in(self, request: ImageRequest) -> StandIn:
         data, width, height = placeholder_png(request.aspect_ratio)
         return StandIn(data, ".simulated.png", width, height)
 

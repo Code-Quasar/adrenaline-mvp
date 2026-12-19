@@ -16,7 +16,7 @@ from abc import ABC, abstractmethod
 from dataclasses import dataclass
 from decimal import Decimal
 from pathlib import Path
-from typing import Any, ClassVar
+from typing import Any, ClassVar, cast
 
 from pydantic import BaseModel, ValidationError
 
@@ -36,6 +36,7 @@ from adrenaline.platform.catalog.capability import (
 )
 from adrenaline.platform.providers.errors import ProviderError
 from adrenaline.platform.providers.openai_compat.client import PROVIDER, ChatClient
+from adrenaline.platform.skills.capability import SkillLibrary
 
 _FENCE = re.compile(r"^```(?:json)?\s*|\s*```$")
 _THINK = re.compile(r"<think>.*?</think>", re.DOTALL)
@@ -126,6 +127,15 @@ class ReasoningRuntime:
     reasoner: Reasoner | None  # None: steps are quoted and simulated, never sent
     media: MediaStore
     model_id: str
+    skills: SkillLibrary | None = None  # the creative library steps draw expertise from
+
+    def expertise(self, entry: str) -> str:
+        """A skill's `SKILL.md` ("copywriting") or one of its references ("copywriting/x.md")."""
+        if self.skills is None:
+            raise ConflictError(f"no skill library is loaded for {entry}")
+        name, _, path = entry.partition("/")
+        text = self.skills.reference(name, path) if path else self.skills.instructions(name)
+        return f"# Expertise: {entry}\n\n{text.strip()}"
 
 
 def read_prompt(module_file: str, name: str) -> str:
@@ -142,6 +152,9 @@ class ReasoningStep[B, T: BaseModel](Step[B, T]):
     """
 
     system: ClassVar[str]
+    # Expertise from the creative library, added after the instructions, in this order:
+    # a skill name for its `SKILL.md`, or "skill/references/file.md" for one reference.
+    skills: ClassVar[tuple[str, ...]] = ()
     # What a typical answer costs in output tokens, thinking included, for the quote.
     expected_output_tokens: ClassVar[int] = 4000
     max_tokens: ClassVar[int] = 16384
@@ -152,6 +165,22 @@ class ReasoningStep[B, T: BaseModel](Step[B, T]):
 
     @abstractmethod
     def prompt(self, brief: B) -> str: ...
+
+    def example(self, brief: B) -> T | None:
+        """The answer plan mode hands on in place of the model's, so later steps can run.
+
+        It must say plainly that it was simulated. None: plan mode stops here.
+        """
+        return None
+
+    def placeholder(self, call: Call) -> T | None:
+        return self.example(cast(B, call.brief))
+
+    def instructions(self) -> str:
+        """The step's own instructions, then the expertise it draws on."""
+        parts = [self.system.strip()]
+        parts += [self._runtime.expertise(entry) for entry in self.skills]
+        return "\n\n".join(parts)
 
     @classmethod
     def answer_schema(cls) -> type[T]:
@@ -164,7 +193,7 @@ class ReasoningStep[B, T: BaseModel](Step[B, T]):
         request = ReasoningRequest(
             compiler_version=self.version,
             model=model.id,
-            system=self.system.strip(),
+            system=self.instructions(),
             prompt=self.prompt(brief).strip(),
             schema_name=answer.__name__,
             json_schema=schema,
@@ -228,4 +257,5 @@ def build(kernel: Kernel) -> ReasoningRuntime:
         reasoner=ChatReasoner(client) if client is not None else None,
         media=kernel.get("platform.assets", LocalMediaStore),
         model_id=kernel.settings.llm_model,
+        skills=kernel.get("platform.skills", SkillLibrary),
     )

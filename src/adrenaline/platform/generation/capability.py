@@ -63,6 +63,8 @@ class StandIn:
     extension: str
     width: int
     height: int
+    kind: MediaKind = MediaKind.IMAGE
+    duration_s: float | None = None
 
 
 class MediaStep[B, Q: FrozenRequest](Step[B, Rendered]):
@@ -88,7 +90,7 @@ class MediaStep[B, Q: FrozenRequest](Step[B, Rendered]):
     def expectation(self, request: Q) -> Expectation:
         """What the output should measure, for the quality check."""
 
-    def stand_in(self, request: Q) -> StandIn | None:
+    async def stand_in(self, request: Q) -> StandIn | None:
         """A placeholder file for plan mode. None: simulate without a file."""
         return None
 
@@ -106,15 +108,17 @@ class MediaStep[B, Q: FrozenRequest](Step[B, Rendered]):
 
     async def simulate(self, call: Call) -> Outcome:
         """Plan mode: store a placeholder of the right shape if there is one; send nothing."""
-        made = self.stand_in(self.request(call))
+        made = await self.stand_in(self.request(call))
         if made is None:
             return Outcome(OutcomeStatus.SUCCEEDED)
         stored = await self._media.put_bytes(self.output_key(call, made.extension), made.data)
         rendered = Rendered(
             key=stored.key,
-            kind=MediaKind.IMAGE,
+            kind=made.kind,
             width=made.width,
             height=made.height,
+            duration_s=made.duration_s,
+            has_audio=made.kind is MediaKind.VIDEO,
             attempt_id=call.attempt_id,
             simulated=True,
         )

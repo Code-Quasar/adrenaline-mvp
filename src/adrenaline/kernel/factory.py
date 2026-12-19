@@ -19,6 +19,7 @@ from adrenaline.core.logging import Redactor, configure_logging
 from adrenaline.core.settings import Settings
 from adrenaline.kernel.chain import Chain, Link, Middleware
 from adrenaline.kernel.contract import Kind, MiddlewareManifest
+from adrenaline.kernel.layer import Engine
 from adrenaline.kernel.registry import BEHAVIOUR, Registry, RegistryError
 from adrenaline.kernel.runner import Runner
 
@@ -35,6 +36,7 @@ class Kernel:
         self._building: list[str] = []
         self._closers: list[Callable[[], Awaitable[object]]] = []
         self._chain: Chain | None = None
+        self._engine: Engine | None = None
 
     def get[T](self, node_id: str, kind: type[T]) -> T:
         value = self.optional(node_id, kind)
@@ -61,6 +63,13 @@ class Kernel:
                     steps.append(Link(node.id, node.manifest, self.get(node.id, Middleware)))
             self._chain = Chain(steps)
         return self._chain
+
+    @property
+    def engine(self) -> Engine:
+        """The five branches, each with the layer it has so far, built on this kernel."""
+        if self._engine is None:
+            self._engine = Engine.of(self, self.registry)
+        return self._engine
 
     @property
     def runner(self) -> Runner:

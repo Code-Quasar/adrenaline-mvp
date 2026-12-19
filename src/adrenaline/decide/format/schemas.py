@@ -4,7 +4,10 @@ from enum import StrEnum
 
 from pydantic import Field
 
+from adrenaline.decide.output.schemas import Output
+from adrenaline.decide.strategy.schemas import Strategy
 from adrenaline.kernel.contract import FrozenSchema
+from adrenaline.understand.handoff import Understanding
 
 
 class FormatKind(StrEnum):
@@ -21,3 +24,11 @@ class FormatKind(StrEnum):
 class Format(FrozenSchema):
     kind: FormatKind
     duration_s: int = Field(ge=5, le=90)
+
+
+class FormatBrief(FrozenSchema):
+    """What the format is chosen from: the product, the strategy and where the ad runs."""
+
+    understanding: Understanding
+    strategy: Strategy
+    output: Output

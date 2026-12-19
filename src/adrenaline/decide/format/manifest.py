@@ -7,4 +7,16 @@ MANIFEST = CapabilityManifest(
         "its length."
     ),
     cost=CostClass.REASONING,
+    depends_on=(
+        "decide.output",
+        "decide.strategy",
+        "platform.reasoning",
+        "understand",
+    ),
+    consumes=(
+        "Understanding",
+        "Strategy",
+        "Output",
+    ),
+    produces=("Format",),
 )

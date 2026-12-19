@@ -13,6 +13,7 @@ MANIFEST = CapabilityManifest(
         "platform.catalog",
         "platform.providers",
         "platform.providers.openai_compat",
+        "platform.skills",
     ),
-    partial="no tools, images or skills context yet; one OpenAI-compatible provider",
+    partial="no tools or images yet; one OpenAI-compatible provider",
 )

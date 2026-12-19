@@ -274,6 +274,8 @@ class Console:
         )
         with modes.use(mode), trace.run():
             attempt_id = await self.runner.start(call)
+            if attempt_id is None:
+                raise RuntimeError(f"{call.node} is free work; the console runs recorded work")
             self._spawn(attempt_id, self._run(call))
         return attempt_id
 

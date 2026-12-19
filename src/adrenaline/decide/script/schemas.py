@@ -5,7 +5,11 @@ from typing import Self
 
 from pydantic import Field, model_validator
 
+from adrenaline.decide.format.schemas import Format
+from adrenaline.decide.hook.schemas import Hook
+from adrenaline.decide.strategy.schemas import Strategy
 from adrenaline.kernel.contract import FrozenSchema
+from adrenaline.understand.handoff import Understanding
 
 
 class Purpose(StrEnum):
@@ -43,3 +47,12 @@ class Script(FrozenSchema):
     @property
     def duration_s(self) -> float:
         return sum(beat.duration_s for beat in self.beats)
+
+
+class ScriptBrief(FrozenSchema):
+    """What the script is written from: every choice made before it."""
+
+    understanding: Understanding
+    strategy: Strategy
+    format: Format
+    hook: Hook

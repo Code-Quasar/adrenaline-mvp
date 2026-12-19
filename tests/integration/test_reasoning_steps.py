@@ -109,7 +109,8 @@ async def test_plan_mode_records_the_request_and_asks_nothing(
     outcome = await chain.runner.run(call)
     view = await chain.view(call)
 
-    assert outcome.value is None
+    assert isinstance(outcome.value, ProductProfile)  # an example, so later steps can run
+    assert outcome.value.category == "simulated"
     assert fake.requests == []
     assert view.simulated
     assert view.status is AttemptStatus.SUCCEEDED

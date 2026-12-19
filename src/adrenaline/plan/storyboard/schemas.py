@@ -5,7 +5,9 @@ from typing import Self
 
 from pydantic import Field, model_validator
 
+from adrenaline.decide.handoff import CreativeBrief
 from adrenaline.kernel.contract import FrozenSchema, MediaKey
+from adrenaline.understand.handoff import Understanding
 
 
 class Render(StrEnum):
@@ -47,6 +49,9 @@ class Scene(FrozenSchema):
     shot: Shot
     action: str
     cast: tuple[str, ...] = ()
+    shows_product: bool = Field(
+        default=False, description="The product is in frame; it is drawn from its photos."
+    )
     product_shot: str | None = Field(
         default=None, description="A product shot id, if it shows one."
     )
@@ -71,3 +76,13 @@ class Storyboard(FrozenSchema):
 
     def ids(self) -> set[str]:
         return {scene.id for scene in self.scenes}
+
+
+class StoryboardBrief(FrozenSchema):
+    """What the storyboard is drawn from: the product, one creative brief, and what can be made."""
+
+    understanding: Understanding
+    brief: CreativeBrief
+    renders: tuple[Render, ...] = Field(
+        min_length=1, description="What a scene can become today; nothing else may be used."
+    )

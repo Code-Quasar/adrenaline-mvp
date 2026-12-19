@@ -95,25 +95,30 @@ def _type_arguments(cls: type) -> tuple[Any, Any]:
     `Step[B, Rendered]`, so `ImageStep(MediaStep[KeyframeBrief, ImageRequest])`
     has brief `KeyframeBrief` and result `Rendered`.
     """
-    found = _search(cls, {})
+    return type_arguments(cls, Step)
+
+
+def type_arguments(cls: type, root: type) -> tuple[Any, Any]:
+    """The two concrete types `cls` gives the generic `root` it descends from (`In`, `Out`)."""
+    found = _search(cls, root, {})
     if found is None:
-        raise TypeError(f"{cls.__name__} does not say its brief and result types")
+        raise TypeError(f"{cls.__name__} does not say its {root.__name__} types")
     return found
 
 
-def _search(klass: type, bound: dict[Any, Any]) -> tuple[Any, Any] | None:
+def _search(klass: type, root: type, bound: dict[Any, Any]) -> tuple[Any, Any] | None:
     for base in klass.__dict__.get("__orig_bases__", klass.__bases__):
         origin = get_origin(base) or base
-        if not (isinstance(origin, type) and issubclass(origin, Step)):
+        if not (isinstance(origin, type) and issubclass(origin, root)):
             continue
-        kind = cast(type, origin)
+        kind = origin
         arguments = tuple(bound.get(a, a) for a in get_args(base))
-        if kind is Step:
+        if kind is root:
             if len(arguments) == 2 and not any(isinstance(a, TypeVar) for a in arguments):
                 return arguments[0], arguments[1]
             continue
         parameters: tuple[Any, ...] = getattr(kind, "__type_params__", ())
-        found = _search(kind, dict(zip(parameters, arguments, strict=False)))
+        found = _search(kind, root, dict(zip(parameters, arguments, strict=False)))
         if found is not None:
             return found
     return None
