@@ -1,5 +1,6 @@
 """The clip service end to end, with a fake provider and a real database and media."""
 
+import asyncio
 from decimal import Decimal
 from pathlib import Path
 from uuid import uuid4
@@ -20,7 +21,11 @@ from adrenaline.platform.assets.capability import LocalMediaStore
 from adrenaline.platform.catalog.capability import JobUsage, ModelCatalog
 from adrenaline.platform.db.session import SessionFactory
 from adrenaline.platform.generation.capability import JobSnapshot, JobState, MediaKind, Rendered
-from adrenaline.platform.providers.errors import OutcomeUnknownError, ProviderError
+from adrenaline.platform.providers.errors import (
+    OutcomeUnknownError,
+    ProviderError,
+    RateLimitedError,
+)
 from adrenaline.platform.providers.google.omni import OmniRequest
 from adrenaline.platform.tenancy.service import TenancyService
 from tests.harness import Harness
@@ -45,9 +50,18 @@ def snapshot(state: JobState, *, video: bool = False, job_id: str = "v1_job") ->
 
 
 class FakeOmni:
-    def __init__(self, clip: bytes, *, submit_error: ProviderError | None = None) -> None:
+    def __init__(
+        self,
+        clip: bytes,
+        *,
+        submit_error: ProviderError | None = None,
+        refusals: int = 0,
+        hang: bool = False,
+    ) -> None:
+        self.hang = hang  # the reply never comes, as when the connection is dropped
         self.clip = clip
         self.submit_error = submit_error
+        self.refusals = refusals  # submits refused with a 429 before one is accepted
         self.polls = [snapshot(JobState.RUNNING), snapshot(JobState.SUCCEEDED, video=True)]
         self.submits = 0
         self.outputs: list[str] = []
@@ -66,6 +80,11 @@ class FakeOmni:
         timeout_s: float,
     ) -> JobSnapshot:
         self.submits += 1
+        if self.hang:
+            await asyncio.Event().wait()
+        if self.refusals:
+            self.refusals -= 1
+            raise RateLimitedError("429 quota exceeded", provider="google")
         if self.submit_error:
             raise self.submit_error
         return snapshot(JobState.RUNNING, job_id=self.job_id)
@@ -253,3 +272,64 @@ async def test_the_step_returns_the_stored_clip(clip_bytes: bytes, tmp_path: Pat
     assert (rendered.width, rendered.height) == (360, 640)
     assert rendered.duration_s == pytest.approx(6, abs=0.1)
     assert rendered.attempt_id == call.attempt_id
+
+
+def a_call(step: VideoStep) -> Call:
+    actor = Actor(UserId(uuid4()), WorkspaceId(uuid4()), Role.OWNER)
+    call = Call(node="make.video", work=step, actor=actor, cost=CostClass.PAID)
+    call.attempt_id = uuid4()
+    call.request = step.quote(BRIEF).request.model_dump(mode="json")
+    return call
+
+
+async def test_a_refused_submit_waits_and_is_sent_again(clip_bytes: bytes, tmp_path: Path) -> None:
+    omni = FakeOmni(clip_bytes, refusals=2)
+    step = service(omni, tmp_path)
+    waits: list[float] = []
+
+    async def wait(seconds: float) -> None:
+        waits.append(seconds)
+
+    step.sleep = wait
+    rendered = (await step.send(a_call(step))).value
+
+    assert isinstance(rendered, Rendered)
+    assert omni.submits == 3
+    assert waits == [30.0, 60.0]
+
+
+async def test_submits_keep_under_the_models_requests_per_minute(
+    clip_bytes: bytes, tmp_path: Path
+) -> None:
+    step = service(FakeOmni(clip_bytes), tmp_path)
+    model = ModelCatalog.load().get(step.model_id)
+    assert model.requests_per_minute == 3
+    waits: list[float] = []
+
+    async def wait(seconds: float) -> None:
+        waits.append(seconds)
+        raise TimeoutError  # stop at the first wait
+
+    step.sleep = wait
+    for _ in range(3):
+        await step._pace(model)  # pyright: ignore[reportPrivateUsage]
+    with pytest.raises(TimeoutError):
+        await step._pace(model)  # pyright: ignore[reportPrivateUsage]
+    assert len(waits) == 1
+    assert 59 < waits[0] <= 60.5
+
+
+async def test_a_clip_whose_reply_is_lost_is_taken_from_its_output(
+    clip_bytes: bytes, tmp_path: Path
+) -> None:
+    omni = FakeOmni(clip_bytes, hang=True)
+    omni.outputs = ["gs://test-bucket/outputs/x/1.mp4"]
+    step = service(omni, tmp_path)
+    step.settle_after_s = 0
+    step.settle_every_s = 0.01
+
+    outcome = await asyncio.wait_for(step.send(a_call(step)), timeout=10)
+
+    assert isinstance(outcome.value, Rendered)
+    assert outcome.usage is None  # billed, but the reply with its usage never came
+    assert omni.submits == 1

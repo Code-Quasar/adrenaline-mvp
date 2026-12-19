@@ -16,7 +16,7 @@ from adrenaline.kernel.contract import CostClass
 from adrenaline.kernel.testing import offline_kernel
 from adrenaline.platform.assets.capability import LocalMediaStore
 from adrenaline.platform.catalog.capability import ModelCatalog, ModelSpec
-from adrenaline.platform.providers.errors import RateLimitedError
+from adrenaline.platform.providers.errors import RateLimitedError, TransientProviderError
 from adrenaline.platform.reasoning.capability import (
     MalformedAnswerError,
     Reasoned,
@@ -229,6 +229,33 @@ async def test_falls_back_when_the_model_has_no_capacity(tmp_path: Path) -> None
     # Refused once, the model is skipped for a while rather than waited on again.
     assert await run() == "google/gemini-3.8-flash"
     assert asked[2:] == ["google/gemini-3.8-flash"]
+
+
+async def test_falls_back_when_the_model_does_not_answer(tmp_path: Path) -> None:
+
+    class Lost(Reasoner):
+        async def answer[T: BaseModel](
+            self, request: ReasoningRequest, model: ModelSpec, schema: type[T]
+        ) -> Reasoned[T]:
+            if model.id == MODEL_ID:
+                raise TransientProviderError(
+                    "no response from provider: APIConnectionError", provider="google"
+                )
+            return Reasoned(
+                schema.model_validate({"good": True, "why": "x"}), model.id, 10, 5, None, 1
+            )
+
+    runtime = ReasoningRuntime(
+        ModelCatalog.load(), Lost(), LocalMediaStore(tmp_path), MODEL_ID,
+        fallbacks=("google/gemini-3.8-flash",),
+    )  # fmt: skip
+    step = JudgeStep(runtime)
+    actor = Actor(UserId(uuid4()), WorkspaceId(uuid4()), Role.OWNER)
+    call = Call("test.judge", step, actor, CostClass.REASONING, brief="buy now")
+    call.request = step.quote("buy now").request
+    call.attempt_id = uuid4()
+    outcome = await step.perform(call)
+    assert outcome.probe["answered_by"] == "google/gemini-3.8-flash"
 
 
 def test_fallbacks_stay_with_the_main_models_provider() -> None:

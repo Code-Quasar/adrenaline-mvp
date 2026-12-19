@@ -37,7 +37,13 @@ from adrenaline.platform.catalog.capability import (
     ModelSpec,
     Quote,
 )
-from adrenaline.platform.providers.errors import ProviderError, RateLimitedError
+from adrenaline.platform.providers.errors import (
+    OutcomeUnknownError,
+    ProviderError,
+    ProviderUnavailableError,
+    RateLimitedError,
+    TransientProviderError,
+)
 from adrenaline.platform.providers.openai_compat.client import PROVIDER, ChatClient
 from adrenaline.platform.skills.capability import SkillLibrary
 
@@ -298,6 +304,13 @@ class ReasoningStep[B, T: BaseModel](Step[B, T]):
                 if n == len(tried) - 1:
                     raise
                 thinking_log.warning("%s has no capacity; answering on %s", model_id, tried[n + 1])
+            except (TransientProviderError, ProviderUnavailableError, OutcomeUnknownError) as error:
+                # No answer came back; asking another model costs a few tokens at most.
+                if n == len(tried) - 1:
+                    raise
+                thinking_log.warning(
+                    "%s did not answer (%s); answering on %s", model_id, error, tried[n + 1]
+                )
         raise AssertionError("unreachable")
 
 

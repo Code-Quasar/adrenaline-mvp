@@ -119,7 +119,10 @@ models:
     # No audio input: audio references and voice editing are unsupported.
     inputs: [text, image, video]
     outputs: [video]
-    max_concurrency: 4
+    max_concurrency: 3
+    # Vertex grants a new project 3 Omni requests a minute (generate_content_requests_
+    # per_minute_per_project_per_base_model); more are refused with a 429.
+    requests_per_minute: 3
     limits:
       kind: video
       duration_s: {min: 3, max: 15, default: 10}

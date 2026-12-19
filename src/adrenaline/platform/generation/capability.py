@@ -9,10 +9,12 @@ supplies only its model, its compiler and the calls to its provider.
 """
 
 import asyncio
+import contextlib
 import tempfile
 import time
 from abc import abstractmethod
-from collections.abc import Mapping
+from collections import deque
+from collections.abc import Awaitable, Callable, Mapping
 from dataclasses import dataclass
 from enum import StrEnum
 from pathlib import Path
@@ -34,7 +36,7 @@ from adrenaline.platform.catalog.capability import (
     Quote,
 )
 from adrenaline.platform.media.capability import Expectation, probe, probe_image
-from adrenaline.platform.providers.errors import ProviderError
+from adrenaline.platform.providers.errors import ProviderError, RateLimitedError
 
 
 class MediaKind(StrEnum):
@@ -209,6 +211,11 @@ class JobSnapshot:
 
 
 # Attempt statuses as the ledger records them, read back when resuming.
+# How long a refused submit waits before it is sent again: a per-minute quota clears in one.
+RATE_LIMIT_WAITS_S = (30.0, 60.0, 60.0)
+# No clip is done sooner than this; after it, a waiting submit looks for its output.
+SETTLE_AFTER_S = 40.0
+SETTLE_EVERY_S = 15.0
 _RUNNING = "running"
 _OUTCOME_UNKNOWN = "outcome_unknown"
 
@@ -231,6 +238,26 @@ class JobStep[B, Q: FrozenRequest](MediaStep[B, Q]):
         super().__init__(models, media, live=live)
         self.poll_every_s = poll_every_s
         self.wait_timeout_s = wait_timeout_s
+        self.sleep: Callable[[float], Awaitable[None]] = asyncio.sleep
+        # While a submit waits for its reply, look for its output this often, from this long.
+        self.settle_after_s = SETTLE_AFTER_S
+        self.settle_every_s = SETTLE_EVERY_S
+        # When each model's recent submits started, to keep under its requests per minute.
+        self._sent: dict[str, deque[float]] = {}
+
+    async def _pace(self, model: ModelSpec) -> None:
+        """Wait until one more submit fits in the model's requests per minute."""
+        if model.requests_per_minute is None:
+            return
+        sent = self._sent.setdefault(model.id, deque())
+        while True:
+            now = time.monotonic()
+            while sent and now - sent[0] >= 60:
+                sent.popleft()
+            if len(sent) < model.requests_per_minute:
+                sent.append(now)
+                return
+            await self.sleep(60 - (now - sent[0]) + 0.5)
 
     @abstractmethod
     async def submit(self, call: Call, request: Q) -> JobSnapshot:
@@ -247,9 +274,59 @@ class JobStep[B, Q: FrozenRequest](MediaStep[B, Q]):
     async def download(self, uri: str) -> bytes: ...
 
     async def perform(self, call: Call) -> Outcome:
-        snapshot = await self.submit(call, self.request(call))
+        model = self._models.get(call.model_id or self.model_id)
+        request = self.request(call)
+        for wait_s in (*RATE_LIMIT_WAITS_S, None):
+            await self._pace(model)
+            try:
+                submitted = await self._submit_watching(call, request)
+                if isinstance(submitted, Outcome):
+                    return submitted  # its output appeared before the reply did
+                snapshot = submitted
+                break
+            except RateLimitedError as error:
+                # Refused before any work: nothing was made or billed, so sending again is safe.
+                if wait_s is None:
+                    raise
+                delay = max(wait_s, error.retry_after_s or 0)
+                trace.event("engine", "rate limited", model=model.id, retry_in_s=delay)
+                await self.sleep(delay)
+        else:  # pragma: no cover - the loop always breaks or raises
+            raise AssertionError("unreachable")
         await call.accept(snapshot.job_id)
         return await self._follow(call, snapshot)
+
+    async def _submit_watching(self, call: Call, request: Q) -> JobSnapshot | Outcome:
+        """Submit, and while the reply is awaited, look for the output itself.
+
+        The create call can stay open until the job is done, and a connection
+        idle that long may be dropped on the way without either end noticing:
+        the job finishes and writes its output, and the reply never comes. So
+        once a job could be done, its output folder is checked as it runs, and
+        an output found there settles the attempt (its billed usage unknown).
+        """
+        submit = asyncio.create_task(self.submit(call, request))
+        started = time.monotonic()
+        try:
+            while True:
+                done, _ = await asyncio.wait({submit}, timeout=self.settle_every_s)
+                if done:
+                    return submit.result()
+                if time.monotonic() - started < self.settle_after_s:
+                    continue
+                try:
+                    outputs = await self.find_outputs(call)
+                except ProviderError:
+                    continue  # a failed look changes nothing; look again
+                if outputs:
+                    waited = round(time.monotonic() - started)
+                    trace.event("engine", "output found before the reply", waited_s=waited)
+                    return await self._download(call, sorted(outputs)[0], None)
+        finally:
+            if not submit.done():
+                submit.cancel()
+                with contextlib.suppress(asyncio.CancelledError, Exception):
+                    await submit
 
     async def resume(self, call: Call) -> Outcome:
         """Pick a job back up: follow a running one, or settle an unknown one. Never resend."""

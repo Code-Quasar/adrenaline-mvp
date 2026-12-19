@@ -126,6 +126,8 @@ class ModelSpec(FrozenSchema):
     inputs: frozenset[Modality]
     outputs: frozenset[Modality]
     max_concurrency: int = Field(gt=0)
+    # The project's quota of requests a minute, when it is lower than concurrency allows.
+    requests_per_minute: int | None = Field(default=None, gt=0)
     limits: Limits
 
     @model_validator(mode="after")
