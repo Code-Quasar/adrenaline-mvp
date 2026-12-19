@@ -122,6 +122,11 @@ async def test_one_run_goes_from_understanding_to_rendered_scenes(
     assert nodes.index("make.video") > nodes.index("plan.router")
     assert all(media.simulated for media in production.scenes)
     assert run.committed_usd == 0
+    [cut] = production.cuts  # one per frame the ad is delivered in: tiktok is 9:16
+    assert cut.aspect_ratio == "9:16"
+    assert cut.simulated
+    assert (tmp_path / cut.key).is_file()
+    assert nodes[-1] == "make.composition"
 
 
 async def test_a_plan_is_priced_by_the_steps_that_will_make_it(

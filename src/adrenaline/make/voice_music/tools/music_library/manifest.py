@@ -6,6 +6,8 @@ MANIFEST = ToolManifest(
         "Searches the music library by mood, tempo and length; returns tracks with their licence."
     ),
     cost=CostClass.FREE,
+    consumes=("MusicQuery",),
+    produces=("MusicPick",),
     sources=("query",),
     fills="music",
 )

@@ -9,10 +9,18 @@ It keeps the plan's continuity, which is what makes scenes look like one shoot:
     links           a scene linked to the one before starts from its last
                     frame, so it waits for it; every other scene renders at once
 
+    finishing       the music is picked from the licensed library by the mood the
+                    edit asked for, and the scenes are cut into one file per
+                    frame the ad is delivered in: trimmed, captioned, scored
+                    and closed on the brand's end card
+
 A still is made by Image, a clip by Video. A scene the plan routes to a node
 that cannot make scenes yet stops the layer before anything is spent.
 
-Not yet here: product composites, end cards and cutting the scenes together.
+Sound effects are the storyboard's per-scene cues, found on Freesound (CC0
+and Attribution only) and laid in from the start of their scene.
+
+Not yet here: product composites, generated voice and music.
 """
 
 import asyncio
@@ -23,14 +31,19 @@ from typing import Any
 from adrenaline.kernel.factory import Kernel
 from adrenaline.kernel.layer import Layer, Quoted, Run
 from adrenaline.kernel.step import Step
-from adrenaline.make.composition.schemas import SceneMedia
+from adrenaline.make.composition.capability import CompositionStep
+from adrenaline.make.composition.schemas import Cut, CutBrief, CutScene, SceneMedia
 from adrenaline.make.handoff import Production
 from adrenaline.make.image.capability import NANO_BANANA_MODEL_ID, ImageStep
 from adrenaline.make.image.schemas import KeyframeBrief
+from adrenaline.make.sound.capability import SoundStep
+from adrenaline.make.sound.schemas import SceneSounds, SoundBrief
 from adrenaline.make.video.capability import OMNI_MODEL_ID, VideoStep
 from adrenaline.make.video.schemas import ClipBrief
+from adrenaline.make.voice_music.tools.music_library.capability import MusicLibraryStep
+from adrenaline.make.voice_music.tools.music_library.schemas import MusicPick, MusicQuery
 from adrenaline.plan.continuity.schemas import Identity
-from adrenaline.plan.handoff import ProductionPlan
+from adrenaline.plan.handoff import Direction, ProductionPlan
 from adrenaline.plan.router.schemas import Route
 from adrenaline.plan.storyboard.schemas import Scene
 from adrenaline.platform.assets.capability import LocalMediaStore
@@ -52,10 +65,20 @@ class MakeLayer(Layer[ProductionPlan, Production]):
     branch = "make"
 
     def __init__(
-        self, image: ImageStep, video: VideoStep, models: ModelCatalog, media: LocalMediaStore
+        self,
+        image: ImageStep,
+        video: VideoStep,
+        music: MusicLibraryStep,
+        sound: SoundStep,
+        composition: CompositionStep,
+        models: ModelCatalog,
+        media: LocalMediaStore,
     ) -> None:
         self._image = image
         self._video = video
+        self._music = music
+        self._sound = sound
+        self._composition = composition
         self._models = models
         self._media = media
 
@@ -88,20 +111,70 @@ class MakeLayer(Layer[ProductionPlan, Production]):
         failed = [result for result in results if isinstance(result, BaseException)]
         if failed:
             raise failed[0]
+        made_media = [media for media in results if isinstance(media, Rendered)]
         return Production(
             variant=plan.variant,
             scenes=tuple(
                 SceneMedia(scene=scene.id, media=media)
-                for scene, media in zip(scenes, results, strict=True)
-                if isinstance(media, Rendered)
+                for scene, media in zip(scenes, made_media, strict=True)
             ),
+            cuts=await self._finish(run, plan, made_media),
         )
+
+    async def _finish(
+        self, run: Run, plan: ProductionPlan, media: list[Rendered]
+    ) -> tuple[Cut, ...]:
+        """One finished file per frame the ad is delivered in."""
+        finish = plan.finish
+        scenes = plan.storyboard.scenes
+        seconds = sum(scene.duration_s for scene in scenes)
+
+        async def music() -> MusicPick:
+            if not finish.music:
+                return MusicPick(reason="the edit asked for no music")
+            return await run.step(self._music, MusicQuery(mood=finish.music, seconds=seconds))
+
+        cues = SoundBrief(
+            scenes=tuple(
+                SceneSounds(scene=scene.id, cues=scene.sounds, seconds=scene.duration_s)
+                for scene in scenes
+                if scene.sounds
+            )
+        )
+        pick, sounds = await asyncio.gather(music(), run.step(self._sound, cues))
+        cut_scenes = tuple(
+            CutScene(
+                scene=scene.id,
+                media=made,
+                seconds=scene.duration_s,
+                motion=scene.shot.motion.value,
+                on_screen_text=scene.on_screen_text,
+                spoken=scene.voiceover,
+                effects=tuple(effect.key for effect in sounds.for_scene(scene.id)),
+            )
+            for scene, made in zip(scenes, media, strict=True)
+        )
+        briefs = [
+            CutBrief(
+                variant=plan.variant,
+                scenes=cut_scenes,
+                aspect_ratio=ratio,
+                resolution=finish.resolution,
+                captions=finish.captions,
+                music=pick.path,
+                music_title=pick.track.title if pick.track is not None else None,
+                end_card=finish.end_card,
+                credits=tuple((effect.key, effect.credit) for effect in sounds.effects),
+            )
+            for ratio in finish.aspect_ratios
+        ]
+        return tuple(await run.steps([(self._composition, brief) for brief in briefs]))
 
     def scene_work(
         self, scene: Scene, route: Route, plan: ProductionPlan, first_frame: Path | None = None
     ) -> tuple[Step[Any, Rendered], Any]:
         """The step that renders this scene, and its brief."""
-        prompt = scene_prompt(scene)
+        prompt = scene_prompt(scene, plan.direction)
         references = self._references(scene, plan)
         if route.node == IMAGE:
             limits = self._models.get(route.model or NANO_BANANA_MODEL_ID).limits
@@ -182,15 +255,22 @@ def _portrait(aspect_ratio: str) -> bool:
     return int(width) <= int(height)
 
 
-def scene_prompt(scene: Scene) -> str:
-    """What the model is asked for: the action, then how it is shot."""
+def scene_prompt(scene: Scene, direction: Direction | None = None) -> str:
+    """What the model is asked for: the action, how it is shot, the shared look, the line."""
+    direction = direction or Direction()
     shot = scene.shot
     camera = f"{shot.framing.value.replace('_', ' ')} shot, {shot.motion.value.replace('_', ' ')}"
     lines = [scene.action.strip().rstrip(".") + ".", f"Camera: {camera}."]
     if shot.angle:
         lines.append(f"Angle: {shot.angle}.")
+    if direction.look:
+        lines.append(f"Look: {direction.look.strip().rstrip('.')}.")
     if scene.voiceover:
-        lines.append(f'Spoken line: "{scene.voiceover}"')
+        how = f" ({direction.voice})" if direction.voice else ""
+        if direction.on_camera and scene.cast:
+            lines.append(f'Spoken on camera{how}: "{scene.voiceover}"')
+        else:
+            lines.append(f'Voiceover{how}, nobody in frame speaks: "{scene.voiceover}"')
     return " ".join(lines)
 
 
@@ -207,6 +287,9 @@ def build(kernel: Kernel) -> MakeLayer:
     return MakeLayer(
         kernel.get(IMAGE, ImageStep),
         kernel.get(VIDEO, VideoStep),
+        kernel.get("make.voice_music.tools.music_library", MusicLibraryStep),
+        kernel.get("make.sound", SoundStep),
+        kernel.get("make.composition", CompositionStep),
         kernel.get("platform.catalog", ModelCatalog),
         kernel.get("platform.assets", LocalMediaStore),
     )

@@ -208,7 +208,8 @@ uv run python -m adrenaline.kernel graph   # the engine as a tree; check runs ev
 
 A feature is a step, so `implement` asks for its kind: `reasoning` (an LLM
 answer), `media` (a model makes one file), `job` (a model runs a long job) or
-`compute` (local code). The step's brief and result go in `schemas.py`, beside
+`compute` (local code). A `ProcessStep` is local work that waits on a
+process, like ffmpeg in Composition. The step's brief and result go in `schemas.py`, beside
 any section types already designed there. What a step consumes and produces is
 read from those types: its result, and the sections its brief holds (or the
 brief itself). The map shows it, and `check` fails when a manifest disagrees.
@@ -225,14 +226,52 @@ clips a labelled placeholder of the right shape and length), so a whole layer
 can be tried for $0. Today four branches have layers:
 
 - **Understand**: Product → `Understanding`.
-- **Decide**: strategy and output, then format and hook, then script →
-  `Decision` (which carries the `Understanding` it was decided from).
-- **Plan**: storyboard, then continuity and router → a `ProductionPlan`, each
-  scene priced by quoting the Make step that will render it.
+- **Decide**: strategy and output, then format and hook, then script, then
+  the art direction (cast, location, style, product shots, voice, edit,
+  captions), then light and set → `Decision` (which carries the
+  `Understanding` it was decided from). Offer and proof are not decided yet.
+- **Plan**: storyboard, then continuity and router → a `ProductionPlan`. The
+  cast become identities with their looks; the style, place, light and voice
+  become the `direction` every scene is asked for; frames, captions, music and
+  end card become its `finish`. Each scene is priced by quoting the Make step
+  that will render it.
 - **Make**: each person's keyframe first; then every scene, given the
   keyframes of the people in it and the product photos when the product is in
-  frame; a linked scene starts from the last frame of the one before →
-  `Production`.
+  frame; a linked scene starts from the last frame of the one before. Then the
+  music is picked and the scenes are cut into one file per delivered frame:
+  trimmed, stills moved, on-screen text and captions burned in, music ducked
+  under the voices, loudness at -14 LUFS, the brand's end card last →
+  `Production` with its `cuts`. Composition runs in plan mode too, so the cut
+  of a simulated run shows the ad's rhythm, words and music for $0.
+
+Sound effects come from Freesound when `ADRENALINE_FREESOUND_API_KEY` is set
+(apply at freesound.org/apiv2/apply). The storyboard puts the edit's sound
+design into each scene as short English cues; Make finds the most relevant
+sound for each, only Creative Commons 0 or Attribution (an ad is commercial
+use, so non-commercial sounds are never used), stores its preview once, lays it
+in from the start of its scene, and keeps its credit on the cut's audio
+tracks. Attribution sounds must be credited where the ad is published.
+Without a key, ads are cut without effects. Effects are free, so they are
+found in plan mode too.
+
+Spoken lines are voiced by the video model inside each clip, as Decide's
+voice says; a line over a still is shown as a caption only. There is no
+separate voice or music model yet.
+
+Music comes only from a licensed library: a folder (`ADRENALINE_MUSIC_LIBRARY`,
+default `var/library/music`) of audio files and a `library.yaml` listing each
+with its moods, energy, length and licence. A listed file that is missing is
+skipped; with no track sharing a mood word, the ad has no music.
+
+```yaml
+tracks:
+  - file: sunny-acoustic.m4a
+    title: Sunny acoustic
+    moods: [warm, upbeat, acoustic]
+    energy: medium
+    seconds: 32
+    licence: Licensed from <library>, perpetual, ads allowed
+```
 
 A reasoning step names the creative expertise it draws on in `skills`
 (`skills/<skill>` or one of its references); it is added after the step's own

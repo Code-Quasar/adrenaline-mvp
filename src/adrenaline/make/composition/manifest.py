@@ -6,6 +6,13 @@ MANIFEST = CapabilityManifest(
     cost=CostClass.FREE,
     depends_on=(
         "decide.output",
+        "plan",
+        "platform.assets",
         "platform.generation",
     ),
+    consumes=(
+        "CutScene",
+        "EndCardPlan",
+    ),
+    produces=("Cut",),
 )

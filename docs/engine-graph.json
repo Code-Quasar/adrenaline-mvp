@@ -267,11 +267,21 @@
       "layer": "decide",
       "area": "feature",
       "parent": "decide",
-      "status": "planned",
+      "status": "working",
       "cost": "reasoning",
-      "depends_on": [],
-      "consumes": [],
-      "produces": [],
+      "depends_on": [
+        "platform.reasoning"
+      ],
+      "consumes": [
+        "Understanding",
+        "Strategy",
+        "Format",
+        "Hook",
+        "Script"
+      ],
+      "produces": [
+        "Captions"
+      ],
       "settings": [],
       "partial": null
     },
@@ -283,11 +293,21 @@
       "layer": "decide",
       "area": "feature",
       "parent": "decide",
-      "status": "planned",
+      "status": "working",
       "cost": "reasoning",
-      "depends_on": [],
-      "consumes": [],
-      "produces": [],
+      "depends_on": [
+        "platform.reasoning"
+      ],
+      "consumes": [
+        "Understanding",
+        "Strategy",
+        "Format",
+        "Hook",
+        "Script"
+      ],
+      "produces": [
+        "Cast"
+      ],
       "settings": [],
       "partial": null
     },
@@ -319,11 +339,21 @@
       "layer": "decide",
       "area": "feature",
       "parent": "decide",
-      "status": "planned",
+      "status": "working",
       "cost": "reasoning",
-      "depends_on": [],
-      "consumes": [],
-      "produces": [],
+      "depends_on": [
+        "platform.reasoning"
+      ],
+      "consumes": [
+        "Understanding",
+        "Strategy",
+        "Format",
+        "Hook",
+        "Script"
+      ],
+      "produces": [
+        "Edit"
+      ],
       "settings": [],
       "partial": null
     },
@@ -335,7 +365,7 @@
       "layer": "decide",
       "area": "feature",
       "parent": "decide",
-      "status": "planned"
+      "status": "working"
     },
     {
       "id": "decide.environment.light_and_time",
@@ -345,11 +375,23 @@
       "layer": "decide",
       "area": "feature",
       "parent": "decide.environment",
-      "status": "planned",
+      "status": "working",
       "cost": "reasoning",
-      "depends_on": [],
-      "consumes": [],
-      "produces": [],
+      "depends_on": [
+        "platform.reasoning"
+      ],
+      "consumes": [
+        "Understanding",
+        "Strategy",
+        "Format",
+        "Hook",
+        "Script",
+        "Location",
+        "Style"
+      ],
+      "produces": [
+        "LightAndTime"
+      ],
       "settings": [],
       "partial": null
     },
@@ -361,11 +403,21 @@
       "layer": "decide",
       "area": "feature",
       "parent": "decide.environment",
-      "status": "planned",
+      "status": "working",
       "cost": "reasoning",
-      "depends_on": [],
-      "consumes": [],
-      "produces": [],
+      "depends_on": [
+        "platform.reasoning"
+      ],
+      "consumes": [
+        "Understanding",
+        "Strategy",
+        "Format",
+        "Hook",
+        "Script"
+      ],
+      "produces": [
+        "Location"
+      ],
       "settings": [],
       "partial": null
     },
@@ -377,11 +429,23 @@
       "layer": "decide",
       "area": "feature",
       "parent": "decide.environment",
-      "status": "planned",
+      "status": "working",
       "cost": "reasoning",
-      "depends_on": [],
-      "consumes": [],
-      "produces": [],
+      "depends_on": [
+        "platform.reasoning"
+      ],
+      "consumes": [
+        "Understanding",
+        "Strategy",
+        "Format",
+        "Hook",
+        "Script",
+        "Location",
+        "Style"
+      ],
+      "produces": [
+        "SetAndProps"
+      ],
       "settings": [],
       "partial": null
     },
@@ -485,11 +549,21 @@
       "layer": "decide",
       "area": "feature",
       "parent": "decide",
-      "status": "planned",
+      "status": "working",
       "cost": "reasoning",
-      "depends_on": [],
-      "consumes": [],
-      "produces": [],
+      "depends_on": [
+        "platform.reasoning"
+      ],
+      "consumes": [
+        "Understanding",
+        "Strategy",
+        "Format",
+        "Hook",
+        "Script"
+      ],
+      "produces": [
+        "ProductShots"
+      ],
       "settings": [],
       "partial": null
     },
@@ -570,11 +644,21 @@
       "layer": "decide",
       "area": "feature",
       "parent": "decide",
-      "status": "planned",
+      "status": "working",
       "cost": "reasoning",
-      "depends_on": [],
-      "consumes": [],
-      "produces": [],
+      "depends_on": [
+        "platform.reasoning"
+      ],
+      "consumes": [
+        "Understanding",
+        "Strategy",
+        "Format",
+        "Hook",
+        "Script"
+      ],
+      "produces": [
+        "Style"
+      ],
       "settings": [],
       "partial": null
     },
@@ -642,11 +726,21 @@
       "layer": "decide",
       "area": "feature",
       "parent": "decide",
-      "status": "planned",
+      "status": "working",
       "cost": "reasoning",
-      "depends_on": [],
-      "consumes": [],
-      "produces": [],
+      "depends_on": [
+        "platform.reasoning"
+      ],
+      "consumes": [
+        "Understanding",
+        "Strategy",
+        "Format",
+        "Hook",
+        "Script"
+      ],
+      "produces": [
+        "Voice"
+      ],
       "settings": [],
       "partial": null
     },
@@ -804,14 +898,21 @@
       "layer": "make",
       "area": "feature",
       "parent": "make",
-      "status": "planned",
+      "status": "working",
       "cost": "free",
       "depends_on": [
         "decide.output",
+        "plan",
+        "platform.assets",
         "platform.generation"
       ],
-      "consumes": [],
-      "produces": [],
+      "consumes": [
+        "CutScene",
+        "EndCardPlan"
+      ],
+      "produces": [
+        "Cut"
+      ],
       "settings": [],
       "partial": null
     },
@@ -909,11 +1010,18 @@
       "layer": "make",
       "area": "feature",
       "parent": "make",
-      "status": "planned",
+      "status": "working",
       "cost": "free",
-      "depends_on": [],
-      "consumes": [],
-      "produces": [],
+      "depends_on": [
+        "platform.assets",
+        "platform.providers.freesound"
+      ],
+      "consumes": [
+        "SceneSounds"
+      ],
+      "produces": [
+        "SoundEffects"
+      ],
       "settings": [],
       "partial": null
     },
@@ -999,15 +1107,19 @@
       "layer": "make",
       "area": "feature",
       "parent": "make.voice_music",
-      "status": "planned",
+      "status": "working",
       "sources": [
         "query"
       ],
       "fills": "music",
       "cost": "free",
       "depends_on": [],
-      "consumes": [],
-      "produces": [],
+      "consumes": [
+        "MusicQuery"
+      ],
+      "produces": [
+        "MusicPick"
+      ],
       "settings": [],
       "partial": null
     },
@@ -1405,6 +1517,22 @@
       "status": "working"
     },
     {
+      "id": "platform.providers.freesound",
+      "kind": "capability",
+      "title": "Freesound provider",
+      "summary": "Searches Freesound for licensed sound effects (CC0 and Attribution only) and downloads their previews.",
+      "layer": "platform",
+      "area": "platform",
+      "parent": "platform.providers",
+      "status": "working",
+      "cost": "free",
+      "depends_on": [],
+      "consumes": [],
+      "produces": [],
+      "settings": [],
+      "partial": null
+    },
+    {
       "id": "platform.providers.google",
       "kind": "capability",
       "title": "Google provider",
@@ -1498,6 +1626,30 @@
   ],
   "edges": [
     {
+      "source": "decide.captions",
+      "target": "platform.reasoning"
+    },
+    {
+      "source": "decide.cast",
+      "target": "platform.reasoning"
+    },
+    {
+      "source": "decide.edit",
+      "target": "platform.reasoning"
+    },
+    {
+      "source": "decide.environment.light_and_time",
+      "target": "platform.reasoning"
+    },
+    {
+      "source": "decide.environment.location",
+      "target": "platform.reasoning"
+    },
+    {
+      "source": "decide.environment.set_and_props",
+      "target": "platform.reasoning"
+    },
+    {
       "source": "decide.format",
       "target": "decide.output"
     },
@@ -1534,6 +1686,10 @@
       "target": "understand.market"
     },
     {
+      "source": "decide.product_shots",
+      "target": "platform.reasoning"
+    },
+    {
       "source": "decide.script",
       "target": "decide.format"
     },
@@ -1566,8 +1722,24 @@
       "target": "understand.audience"
     },
     {
+      "source": "decide.style",
+      "target": "platform.reasoning"
+    },
+    {
+      "source": "decide.voice",
+      "target": "platform.reasoning"
+    },
+    {
       "source": "make.composition",
       "target": "decide.output"
+    },
+    {
+      "source": "make.composition",
+      "target": "plan"
+    },
+    {
+      "source": "make.composition",
+      "target": "platform.assets"
     },
     {
       "source": "make.composition",
@@ -1596,6 +1768,14 @@
     {
       "source": "make.image",
       "target": "platform.providers.google"
+    },
+    {
+      "source": "make.sound",
+      "target": "platform.assets"
+    },
+    {
+      "source": "make.sound",
+      "target": "platform.providers.freesound"
     },
     {
       "source": "make.video",
@@ -1815,8 +1995,8 @@
     }
   ],
   "counts": {
-    "working": 25,
+    "working": 38,
     "partial": 4,
-    "planned": 41
+    "planned": 29
   }
 }

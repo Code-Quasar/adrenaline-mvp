@@ -144,6 +144,31 @@ class ComputeStep[B, R](Step[B, R]):
         return await self.send(call)
 
 
+class ProcessStep[B, R](Step[B, R]):
+    """A step whose free work waits on something: a local process like ffmpeg, or a free
+    library like Freesound. Nothing is billed, so it runs the same in every mode.
+
+    Like a compute step, but it waits instead of blocking, and it sees the
+    call, to know whose workspace its files are written to.
+    """
+
+    live = True
+
+    @abstractmethod
+    async def process(self, brief: B, call: Call) -> R:
+        """The work itself."""
+
+    def quote(self, brief: B) -> B:
+        return brief
+
+    async def perform(self, call: Call) -> Outcome:
+        return Outcome(OutcomeStatus.SUCCEEDED, value=await self.process(cast(B, call.brief), call))
+
+    async def simulate(self, call: Call) -> Outcome:
+        """Free work runs for real in plan mode too: there is nothing to save by skipping it."""
+        return await self.send(call)
+
+
 def step_class(node_id: str) -> type[Step[Any, Any]] | None:
     """The one concrete step a node's `capability.py` defines, or None if it defines none."""
     name = f"adrenaline.{node_id}.capability"

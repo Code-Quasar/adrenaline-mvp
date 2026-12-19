@@ -57,7 +57,13 @@ class Settings(BaseSettings):
     llm_api_key: SecretStr | None = None
     llm_timeout_s: float = Field(default=300.0, gt=0)
 
+    # Sound effects come from Freesound when a key is set (freesound.org/apiv2/apply);
+    # without it, ads are cut without effects.
+    freesound_api_key: SecretStr | None = None
+
     media_root: Path = Path("var/media")
+    # Licensed music the engine may score ads with: audio files and a library.yaml.
+    music_library: Path = Path("var/library/music")
     # Most one console generation may cost; the server refuses anything above it.
     console_max_usd: Decimal = Field(default=Decimal("2.00"), gt=0)
     skills_root: Path = Path("skills")
