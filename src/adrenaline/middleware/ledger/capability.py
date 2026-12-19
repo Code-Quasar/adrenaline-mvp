@@ -16,8 +16,8 @@ from sqlalchemy import select
 from adrenaline.core import trace
 from adrenaline.core.actor import Actor
 from adrenaline.core.errors import ConflictError, NotFoundError
-from adrenaline.kernel.factory import Engine
-from adrenaline.kernel.pipeline import Call, Middleware, Outcome, OutcomeStatus
+from adrenaline.kernel.chain import Call, Middleware, Outcome, OutcomeStatus
+from adrenaline.kernel.factory import Kernel
 from adrenaline.middleware.cost.capability import Cost, Estimate, estimate_of
 from adrenaline.middleware.ledger.models import AttemptStatus, GenerationAttempt
 from adrenaline.platform.assets.capability import StoredObject
@@ -372,5 +372,5 @@ def _facts(probe: object) -> dict[str, Any] | None:
     return asdict(cast(Any, probe))
 
 
-def build(engine: Engine) -> Ledger:
-    return Ledger(AttemptRecorder(engine.get("platform.db", Database).sessions))
+def build(kernel: Kernel) -> Ledger:
+    return Ledger(AttemptRecorder(kernel.get("platform.db", Database).sessions))

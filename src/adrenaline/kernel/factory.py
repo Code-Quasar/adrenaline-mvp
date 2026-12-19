@@ -1,7 +1,11 @@
-"""EngineBuilder and Engine: capabilities built by their own factories.
+"""KernelBuilder and Kernel: capabilities built by their own factories.
 
-Each implemented capability may define `build(engine) -> object` in its
-`capability.py`. The engine calls it the first time someone asks for that
+The kernel builds and holds every node; it is not the engine. The engine is
+the five branches (Understand, Decide, Plan, Make, Evaluate), and the kernel,
+the middleware chain and the platform are what it runs on.
+
+Each implemented capability may define `build(kernel) -> object` in its
+`capability.py`. The kernel calls it the first time someone asks for that
 capability, after building what it asks for in turn, and closes what was
 opened in reverse order. No other module wires capabilities together.
 """
@@ -13,8 +17,8 @@ from typing import Self
 from adrenaline.core import trace
 from adrenaline.core.logging import Redactor, configure_logging
 from adrenaline.core.settings import Settings
+from adrenaline.kernel.chain import Chain, Link, Middleware
 from adrenaline.kernel.contract import Kind, MiddlewareManifest
-from adrenaline.kernel.pipeline import Middleware, Pipeline, Step
 from adrenaline.kernel.registry import BEHAVIOUR, Registry, RegistryError
 from adrenaline.kernel.runner import Runner
 
@@ -23,19 +27,19 @@ class CapabilityUnavailableError(Exception):
     """A capability could not be built here, for example without provider credentials."""
 
 
-class Engine:
+class Kernel:
     def __init__(self, settings: Settings, registry: Registry) -> None:
         self.settings = settings
         self.registry = registry
         self._built: dict[str, object] = {}
         self._building: list[str] = []
         self._closers: list[Callable[[], Awaitable[object]]] = []
-        self._pipeline: Pipeline | None = None
+        self._chain: Chain | None = None
 
     def get[T](self, node_id: str, kind: type[T]) -> T:
         value = self.optional(node_id, kind)
         if value is None:
-            raise CapabilityUnavailableError(f"{node_id} is not available in this engine")
+            raise CapabilityUnavailableError(f"{node_id} is not available in this kernel")
         return value
 
     def optional[T](self, node_id: str, kind: type[T]) -> T | None:
@@ -48,20 +52,20 @@ class Engine:
         return value
 
     @property
-    def pipeline(self) -> Pipeline:
+    def chain(self) -> Chain:
         """The middleware chain: every implemented middleware node, in order."""
-        if self._pipeline is None:
-            steps: list[Step] = []
+        if self._chain is None:
+            steps: list[Link] = []
             for node in self.registry.middleware():
                 if node.implemented and isinstance(node.manifest, MiddlewareManifest):
-                    steps.append(Step(node.id, node.manifest, self.get(node.id, Middleware)))
-            self._pipeline = Pipeline(steps)
-        return self._pipeline
+                    steps.append(Link(node.id, node.manifest, self.get(node.id, Middleware)))
+            self._chain = Chain(steps)
+        return self._chain
 
     @property
     def runner(self) -> Runner:
         """Runs any step through the middleware chain."""
-        return Runner(self.pipeline, self.registry)
+        return Runner(self.chain, self.registry)
 
     def built(self) -> list[str]:
         return list(self._built)
@@ -81,7 +85,7 @@ class Engine:
             raise RegistryError("factory cycle: " + " -> ".join([*self._building, node_id]))
         factory = getattr(importlib.import_module(f"{node.module}.{BEHAVIOUR}"), "build", None)
         if not callable(factory):
-            raise RegistryError(f"{node_id}/capability.py has no build(engine) factory")
+            raise RegistryError(f"{node_id}/capability.py has no build(kernel) factory")
         self._building.append(node_id)
         try:
             return factory(self)
@@ -89,7 +93,7 @@ class Engine:
             self._building.pop()
 
 
-class EngineBuilder:
+class KernelBuilder:
     def __init__(self, settings: Settings) -> None:
         self._settings = settings
         self._logging = True
@@ -109,12 +113,12 @@ class EngineBuilder:
         self._preload = node_ids
         return self
 
-    def build(self) -> Engine:
+    def build(self) -> Kernel:
         settings = self._settings
         if self._logging:
             configure_logging(settings.log_level, settings.secret_values())
         trace.configure(Redactor(settings.secret_values()))
-        engine = Engine(settings, self._registry or Registry.discover())
+        kernel = Kernel(settings, self._registry or Registry.discover())
         for node_id in self._preload:
-            engine.optional(node_id, object)
-        return engine
+            kernel.optional(node_id, object)
+        return kernel

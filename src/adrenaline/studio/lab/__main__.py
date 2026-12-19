@@ -19,15 +19,15 @@ from uuid import UUID
 
 from pydantic import BaseModel, ValidationError
 
-from adrenaline.bootstrap import build_engine
+from adrenaline.bootstrap import build_kernel
 from adrenaline.core import trace
 from adrenaline.core.actor import Actor
 from adrenaline.core.settings import Settings
 from adrenaline.kernel import modes
+from adrenaline.kernel.chain import Call, Work
 from adrenaline.kernel.contract import CostClass
-from adrenaline.kernel.factory import CapabilityUnavailableError, Engine
+from adrenaline.kernel.factory import CapabilityUnavailableError, Kernel
 from adrenaline.kernel.modes import Mode
-from adrenaline.kernel.pipeline import Call, Work
 from adrenaline.make.image.capability import ImageStep
 from adrenaline.make.image.schemas import KeyframeBrief
 from adrenaline.make.inputs import BriefRejectedError
@@ -102,15 +102,15 @@ def _prompt_arguments(command: argparse.ArgumentParser) -> None:
     )
 
 
-async def lab_actor(engine: Engine) -> Actor:
-    return await tenancy_lab_actor(engine.get("platform.tenancy", TenancyService))
+async def lab_actor(kernel: Kernel) -> Actor:
+    return await tenancy_lab_actor(kernel.get("platform.tenancy", TenancyService))
 
 
-async def quoted(engine: Engine, step: Work, brief: object) -> Call:
+async def quoted(kernel: Kernel, step: Work, brief: object) -> Call:
     """A call priced by the cost middleware, in the current mode."""
-    runner = engine.runner
+    runner = kernel.runner
     try:
-        return await runner.quote(step, await lab_actor(engine), brief)
+        return await runner.quote(step, await lab_actor(kernel), brief)
     except CapabilityUnavailableError:
         cost = runner.cost_of(runner.node_of(step))
         hint = (
@@ -121,12 +121,12 @@ async def quoted(engine: Engine, step: Work, brief: object) -> Call:
         raise SystemExit(f"{hint} first, or add --plan.") from None
 
 
-async def run_call(engine: Engine, call: Call) -> AttemptView:
+async def run_call(kernel: Kernel, call: Call) -> AttemptView:
     """Approve and record the attempt, then run it, all through the middleware."""
-    attempt_id = await engine.runner.start(call)
+    attempt_id = await kernel.runner.start(call)
     print(f"attempt   {attempt_id} {'simulating' if call.simulated else 'sending'}...")
-    await engine.runner.run(call)
-    ledger = engine.get("middleware.ledger", Ledger)
+    await kernel.runner.run(call)
+    ledger = kernel.get("middleware.ledger", Ledger)
     return await ledger.recorder.view(call.actor, attempt_id)
 
 
@@ -150,7 +150,7 @@ async def confirm(usd: Decimal, args: argparse.Namespace) -> bool:
     return True
 
 
-def report(engine: Engine, view: AttemptView) -> int:
+def report(kernel: Kernel, view: AttemptView) -> int:
     print(f"\nattempt   {view.id}")
     print(f"status    {view.status}{' (simulated: nothing was sent)' if view.simulated else ''}")
     if view.provider_job_id:
@@ -163,7 +163,7 @@ def report(engine: Engine, view: AttemptView) -> int:
     if view.seconds_total is not None:
         print(f"finished  after {view.seconds_total:.1f}s")
     if view.output_key:
-        print(f"file      {(engine.settings.media_root / view.output_key).resolve()}")
+        print(f"file      {(kernel.settings.media_root / view.output_key).resolve()}")
     for issue in view.validation_issues or []:
         print(f"check     {issue}")
     if view.error:
@@ -179,8 +179,8 @@ def report(engine: Engine, view: AttemptView) -> int:
     return 0 if view.status is AttemptStatus.SUCCEEDED else 1
 
 
-async def run_image(args: argparse.Namespace, engine: Engine) -> int:
-    keyframes = engine.get("make.image", ImageStep)
+async def run_image(args: argparse.Namespace, kernel: Kernel) -> int:
+    keyframes = kernel.get("make.image", ImageStep)
     try:
         brief = KeyframeBrief(
             prompt=read_prompt(args),
@@ -188,7 +188,7 @@ async def run_image(args: argparse.Namespace, engine: Engine) -> int:
             image_size=args.size,
             references=tuple(args.image),
         )
-        call = await quoted(engine, keyframes, brief)
+        call = await quoted(kernel, keyframes, brief)
     except (BriefRejectedError, ValidationError) as error:
         raise SystemExit(f"Brief rejected: {error}") from None
 
@@ -202,18 +202,18 @@ async def run_image(args: argparse.Namespace, engine: Engine) -> int:
     if not await confirm(estimate.usd, args):
         return 1
     call.confirmed = estimate.usd
-    view = await run_call(engine, call)
-    status = report(engine, view)
+    view = await run_call(kernel, call)
+    status = report(kernel, view)
     if view.output_key and not view.simulated:
-        path = (engine.settings.media_root / view.output_key).resolve()
+        path = (kernel.settings.media_root / view.output_key).resolve()
         print(
             f"\nStart a clip from it: python -m adrenaline.studio.lab omni ... --first-frame {path}"
         )
     return status
 
 
-async def run_omni(args: argparse.Namespace, engine: Engine) -> int:
-    clips = engine.get("make.video", VideoStep)
+async def run_omni(args: argparse.Namespace, kernel: Kernel) -> int:
+    clips = kernel.get("make.video", VideoStep)
     try:
         brief = ClipBrief(
             prompt=read_prompt(args),
@@ -223,7 +223,7 @@ async def run_omni(args: argparse.Namespace, engine: Engine) -> int:
             first_frame=args.first_frame,
             references=tuple(args.image),
         )
-        call = await quoted(engine, clips, brief)
+        call = await quoted(kernel, clips, brief)
     except (BriefRejectedError, ValidationError) as error:
         raise SystemExit(f"Brief rejected: {error}") from None
 
@@ -239,42 +239,42 @@ async def run_omni(args: argparse.Namespace, engine: Engine) -> int:
         return 1
     call.confirmed = estimate.usd
     call.background = not args.foreground
-    return report(engine, await run_call(engine, call))
+    return report(kernel, await run_call(kernel, call))
 
 
-async def run_resume(args: argparse.Namespace, engine: Engine) -> int:
-    actor = await lab_actor(engine)
-    call = engine.runner.resuming(engine.get("make.video", VideoStep), actor, args.attempt_id)
-    recorder = engine.get("middleware.ledger", Ledger).recorder
+async def run_resume(args: argparse.Namespace, kernel: Kernel) -> int:
+    actor = await lab_actor(kernel)
+    call = kernel.runner.resuming(kernel.get("make.video", VideoStep), actor, args.attempt_id)
+    recorder = kernel.get("middleware.ledger", Ledger).recorder
     view = await recorder.view(actor, args.attempt_id)
     if view.status not in {AttemptStatus.RUNNING, AttemptStatus.OUTCOME_UNKNOWN}:
-        return report(engine, view)
+        return report(kernel, view)
     try:
-        await engine.runner.run(call)
+        await kernel.runner.run(call)
     except CapabilityUnavailableError:
         raise SystemExit("Resuming needs the GCP project, bucket and credentials.") from None
     return report(
-        engine, await engine.get("middleware.ledger", Ledger).recorder.view(actor, args.attempt_id)
+        kernel, await kernel.get("middleware.ledger", Ledger).recorder.view(actor, args.attempt_id)
     )
 
 
-async def run_product(args: argparse.Namespace, engine: Engine) -> int:
+async def run_product(args: argparse.Namespace, kernel: Kernel) -> int:
     """One reasoning step, through the middleware like any model call."""
-    step = engine.get("understand.product", ProductStep)
+    step = kernel.get("understand.product", ProductStep)
     text = args.file.read_text(encoding="utf-8") if args.file else args.text
     try:
         source = ProductSource(text=text or "", name=args.name, url=args.url)
     except ValidationError as error:
         raise SystemExit(f"Source rejected: {error}") from None
-    call = await quoted(engine, step, source)
+    call = await quoted(kernel, step, source)
     estimate = estimate_of(call)
     print(f"model     {estimate.model.display_name}")
     print(f"estimate  ${estimate.usd} (typical answer; billed by the tokens used)")
     if args.plan:
         print("plan      nothing will be sent or billed")
-    attempt_id = await engine.runner.start(call)
+    attempt_id = await kernel.runner.start(call)
     print(f"attempt   {attempt_id} {'simulating' if call.simulated else 'thinking'}...")
-    outcome = await engine.runner.run(call)
+    outcome = await kernel.runner.run(call)
     if isinstance(outcome.value, BaseModel):
         print(outcome.value.model_dump_json(indent=2))
     if outcome.usage is not None:
@@ -282,37 +282,37 @@ async def run_product(args: argparse.Namespace, engine: Engine) -> int:
     view = call.facts.get("attempt")
     if not isinstance(view, AttemptView):
         raise RuntimeError("the ledger did not record the attempt")
-    return report(engine, view)
+    return report(kernel, view)
 
 
 async def main(argv: list[str]) -> int:
     args = parse_args(argv)
-    engine = build_engine(Settings())  # pyright: ignore[reportCallIssue]
+    kernel = build_kernel(Settings())  # pyright: ignore[reportCallIssue]
     writer = EventWriter(
-        engine.get("platform.db", Database).sessions
+        kernel.get("platform.db", Database).sessions
     )  # lab runs are traced and saved like console runs
     trace.add_sink(writer)
     mode = Mode.PLAN if getattr(args, "plan", False) else Mode.PRODUCE
     try:
         with modes.use(mode), trace.run():
-            return await _dispatch(args, engine)
+            return await _dispatch(args, kernel)
     finally:
         trace.remove_sink(writer)
         await writer.drain()
-        await engine.aclose()
+        await kernel.aclose()
 
 
-async def _dispatch(args: argparse.Namespace, engine: Engine) -> int:
+async def _dispatch(args: argparse.Namespace, kernel: Kernel) -> int:
     match args.command:
         case "image":
-            return await run_image(args, engine)
+            return await run_image(args, kernel)
         case "omni":
-            return await run_omni(args, engine)
+            return await run_omni(args, kernel)
         case "product":
-            return await run_product(args, engine)
+            return await run_product(args, kernel)
         case _:
             trace.attach(args.attempt_id)
-            return await run_resume(args, engine)
+            return await run_resume(args, kernel)
 
 
 if __name__ == "__main__":

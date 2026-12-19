@@ -115,21 +115,21 @@ class Middleware:
 
 
 @dataclass(frozen=True, slots=True)
-class Step:
+class Link:
     node: str
     manifest: MiddlewareManifest
     middleware: Middleware
 
 
-class Pipeline:
-    def __init__(self, steps: list[Step]) -> None:
+class Chain:
+    def __init__(self, steps: list[Link]) -> None:
         self.steps = sorted(steps, key=lambda step: step.manifest.order)
 
-    def chain(self, call: Call) -> list[Middleware]:
+    def wrapping(self, call: Call) -> list[Middleware]:
         return [step.middleware for step in self.steps if call.cost in step.manifest.applies]
 
     async def quote(self, call: Call) -> Call:
-        for middleware in self.chain(call):
+        for middleware in self.wrapping(call):
             await middleware.quote(call)
         call.quoted = True
         return call
@@ -138,12 +138,12 @@ class Pipeline:
         """Quote (unless the caller already did), then approve and record."""
         if not call.quoted:
             await self.quote(call)
-        for middleware in self.chain(call):
+        for middleware in self.wrapping(call):
             await middleware.start(call)
         return call
 
     async def run(self, call: Call) -> Outcome:
-        chain = self.chain(call)
+        chain = self.wrapping(call)
         for middleware in chain:
             await middleware.send(call)
         try:

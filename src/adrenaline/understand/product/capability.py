@@ -6,7 +6,7 @@ what is missing is listed in `unknowns` rather than invented, because a made-up
 claim in an ad is a legal and trust problem.
 """
 
-from adrenaline.kernel.factory import Engine
+from adrenaline.kernel.factory import Kernel
 from adrenaline.platform.reasoning.capability import ReasoningRuntime, ReasoningStep, read_prompt
 from adrenaline.understand.product.schemas import ProductProfile, ProductSource
 
@@ -24,5 +24,5 @@ class ProductStep(ReasoningStep[ProductSource, ProductProfile]):
         return "\n".join([*(line for line in lines if line), "Source:", brief.text.strip()])
 
 
-def build(engine: Engine) -> ProductStep:
-    return ProductStep(engine.get("platform.reasoning", ReasoningRuntime))
+def build(kernel: Kernel) -> ProductStep:
+    return ProductStep(kernel.get("platform.reasoning", ReasoningRuntime))

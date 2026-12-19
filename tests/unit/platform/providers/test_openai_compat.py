@@ -4,7 +4,7 @@ from decimal import Decimal
 import httpx
 import pytest
 
-from adrenaline.kernel.testing import offline_engine
+from adrenaline.kernel.testing import offline_kernel
 from adrenaline.platform.providers.errors import (
     InvalidRequestError,
     ProviderAuthError,
@@ -91,12 +91,12 @@ async def test_a_timeout_is_safe_to_retry() -> None:
 
 
 def test_absent_without_settings() -> None:
-    assert offline_engine().optional("platform.providers.openai_compat", ChatClient) is None
+    assert offline_kernel().optional("platform.providers.openai_compat", ChatClient) is None
 
 
 async def test_built_from_settings() -> None:
-    engine = offline_engine(llm_base_url="https://llm.test/v1", llm_api_key="k")
-    built = engine.optional("platform.providers.openai_compat", ChatClient)
+    kernel = offline_kernel(llm_base_url="https://llm.test/v1", llm_api_key="k")
+    built = kernel.optional("platform.providers.openai_compat", ChatClient)
     assert isinstance(built, ChatClient)
-    assert "k" in engine.settings.secret_values()
-    await engine.aclose()
+    assert "k" in kernel.settings.secret_values()
+    await kernel.aclose()

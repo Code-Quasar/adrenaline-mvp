@@ -11,15 +11,15 @@ from decimal import Decimal
 from uuid import UUID
 
 from adrenaline.core.actor import Actor
+from adrenaline.kernel.chain import Call, Chain, Outcome, Work
 from adrenaline.kernel.contract import CapabilityManifest, CostClass
 from adrenaline.kernel.modes import Mode, current
-from adrenaline.kernel.pipeline import Call, Outcome, Pipeline, Work
 from adrenaline.kernel.registry import Registry
 
 
 class Runner:
-    def __init__(self, pipeline: Pipeline, registry: Registry) -> None:
-        self.pipeline = pipeline
+    def __init__(self, chain: Chain, registry: Registry) -> None:
+        self.chain = chain
         self._registry = registry
 
     def node_of(self, step: Work) -> str:
@@ -74,18 +74,18 @@ class Runner:
     ) -> Call:
         """Price a brief. Nothing is recorded or sent."""
         call = self.call(step, actor, brief, mode=mode, node=node, cost=cost)
-        return await self.pipeline.quote(call)
+        return await self.chain.quote(call)
 
     async def start(self, call: Call) -> UUID:
         """Approve and record the attempt; returns its id. Quotes first if needed."""
-        await self.pipeline.start(call)
+        await self.chain.start(call)
         if call.attempt_id is None:
             raise RuntimeError("the ledger did not record the attempt")
         return call.attempt_id
 
     async def run(self, call: Call) -> Outcome:
         """Send the work, or simulate it in plan mode, or resume it. Middleware wraps each."""
-        return await self.pipeline.run(call)
+        return await self.chain.run(call)
 
     def resuming(
         self,

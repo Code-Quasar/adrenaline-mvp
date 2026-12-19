@@ -15,7 +15,7 @@ import yaml
 from pydantic import Field, HttpUrl, model_validator
 
 from adrenaline.kernel.contract import FrozenSchema
-from adrenaline.kernel.factory import Engine
+from adrenaline.kernel.factory import Kernel
 
 
 class Capability(StrEnum):
@@ -230,5 +230,5 @@ class Quote[R]:
     units: Mapping[BillingUnit, int]
 
 
-def build(engine: Engine) -> ModelCatalog:
+def build(kernel: Kernel) -> ModelCatalog:
     return ModelCatalog.load()

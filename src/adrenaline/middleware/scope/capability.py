@@ -1,8 +1,8 @@
 """Scope middleware: no call runs without the actor it runs for."""
 
 from adrenaline.core import trace
-from adrenaline.kernel.factory import Engine
-from adrenaline.kernel.pipeline import Call, Middleware
+from adrenaline.kernel.chain import Call, Middleware
+from adrenaline.kernel.factory import Kernel
 
 
 class Scope(Middleware):
@@ -10,5 +10,5 @@ class Scope(Middleware):
         trace.event("scope", "call", status="ok", node=call.node, workspace=call.actor.workspace_id)
 
 
-def build(engine: Engine) -> Scope:
+def build(kernel: Kernel) -> Scope:
     return Scope()

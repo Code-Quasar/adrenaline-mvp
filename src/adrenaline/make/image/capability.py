@@ -8,8 +8,8 @@ are middleware the kernel runs around it.
 from collections.abc import Mapping
 from typing import Protocol
 
-from adrenaline.kernel.factory import Engine
-from adrenaline.kernel.pipeline import Call, Outcome, OutcomeStatus
+from adrenaline.kernel.chain import Call, Outcome, OutcomeStatus
+from adrenaline.kernel.factory import Kernel
 from adrenaline.make.image.compiler import COMPILER_VERSION, compile_keyframe
 from adrenaline.make.image.placeholder import placeholder_png
 from adrenaline.make.image.schemas import KeyframeBrief
@@ -76,11 +76,11 @@ class ImageStep(MediaStep[KeyframeBrief, ImageRequest]):
         return await self.store(call, result.image, extension, MediaKind.IMAGE, result.usage)
 
 
-def build(engine: Engine) -> ImageStep:
+def build(kernel: Kernel) -> ImageStep:
     """Without Google credentials the step is offline: it plans, it never sends."""
-    google = engine.optional("platform.providers.google", GoogleProvider)
+    google = kernel.optional("platform.providers.google", GoogleProvider)
     return ImageStep(
-        engine.get("platform.catalog", ModelCatalog),
+        kernel.get("platform.catalog", ModelCatalog),
         NanoBananaAdapter(google) if google is not None else None,
-        engine.get("platform.assets", LocalMediaStore),
+        kernel.get("platform.assets", LocalMediaStore),
     )

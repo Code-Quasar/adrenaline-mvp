@@ -4,9 +4,9 @@ from uuid import uuid4
 import pytest
 
 from adrenaline.core.actor import Actor
+from adrenaline.kernel.chain import Chain, Work
 from adrenaline.kernel.contract import CostClass
 from adrenaline.kernel.modes import Mode
-from adrenaline.kernel.pipeline import Pipeline, Work
 from adrenaline.kernel.registry import Registry
 from adrenaline.kernel.runner import Runner
 from adrenaline.make.image.capability import ImageStep
@@ -18,7 +18,7 @@ ACTOR = cast(Actor, None)
 
 @pytest.fixture(scope="module")
 def runner() -> Runner:
-    return Runner(Pipeline([]), Registry.discover())
+    return Runner(Chain([]), Registry.discover())
 
 
 def unbuilt[T](kind: type[T]) -> T:

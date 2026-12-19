@@ -24,8 +24,8 @@ from typing import Any, ClassVar, TypeVar, Union, cast, get_args, get_origin
 from pydantic import BaseModel
 
 from adrenaline.core.errors import ConflictError
+from adrenaline.kernel.chain import Call, Outcome, OutcomeStatus
 from adrenaline.kernel.contract import FrozenSchema
-from adrenaline.kernel.pipeline import Call, Outcome, OutcomeStatus
 
 
 class Step[B, R](ABC):

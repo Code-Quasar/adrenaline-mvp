@@ -1,13 +1,13 @@
 import pytest
 from pydantic import ValidationError
 
-from adrenaline.kernel.testing import offline_engine
+from adrenaline.kernel.testing import offline_kernel
 from adrenaline.understand.product.capability import ProductStep
 from adrenaline.understand.product.schemas import ProductSource
 
 
 def step() -> ProductStep:
-    return offline_engine().get("understand.product", ProductStep)
+    return offline_kernel().get("understand.product", ProductStep)
 
 
 def test_asks_for_a_grounded_profile_from_the_source() -> None:

@@ -22,8 +22,8 @@ from uuid import UUID
 from pydantic import Field
 
 from adrenaline.core import trace
+from adrenaline.kernel.chain import Call, Outcome, OutcomeStatus
 from adrenaline.kernel.contract import FrozenRequest, FrozenSchema, MediaKey
-from adrenaline.kernel.pipeline import Call, Outcome, OutcomeStatus
 from adrenaline.kernel.step import Step
 from adrenaline.platform.assets.capability import MediaStore
 from adrenaline.platform.catalog.capability import (

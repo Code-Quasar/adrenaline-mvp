@@ -5,8 +5,8 @@ from uuid import uuid4
 
 from adrenaline.core.actor import Actor, Role
 from adrenaline.core.ids import UserId, WorkspaceId
+from adrenaline.kernel.chain import Call, Chain, Link, Middleware, Outcome, OutcomeStatus
 from adrenaline.kernel.contract import CostClass, MiddlewareManifest
-from adrenaline.kernel.pipeline import Call, Middleware, Outcome, OutcomeStatus, Pipeline, Step
 
 
 class Work:
@@ -55,12 +55,12 @@ class Recorder(Middleware):
         self.log.append(f"{self.name}.finish:{outcome.status}")
 
 
-def pipeline(log: list[str]) -> Pipeline:
-    def step(name: str, order: int, applies: tuple[CostClass, ...]) -> Step:
+def build_chain(log: list[str]) -> Chain:
+    def step(name: str, order: int, applies: tuple[CostClass, ...]) -> Link:
         manifest = MiddlewareManifest(title=name, summary=name, order=order, applies=applies)
-        return Step(f"middleware.{name}", manifest, Recorder(name, log))
+        return Link(f"middleware.{name}", manifest, Recorder(name, log))
 
-    return Pipeline(
+    return Chain(
         [
             step("ledger", 70, (CostClass.PAID,)),
             step("scope", 10, tuple(CostClass)),
@@ -77,7 +77,7 @@ async def test_passes_run_in_order_and_finish_unwinds() -> None:
     log: list[str] = []
     work = Work()
     the_call = call(work)
-    chain = pipeline(log)
+    chain = build_chain(log)
     await chain.start(the_call)
     outcome = await chain.run(the_call)
     assert outcome.status is OutcomeStatus.SUCCEEDED
@@ -96,13 +96,13 @@ async def test_passes_run_in_order_and_finish_unwinds() -> None:
 
 async def test_a_middleware_wraps_only_the_cost_classes_it_applies_to() -> None:
     log: list[str] = []
-    await pipeline(log).quote(call(Work(), CostClass.FREE))
+    await build_chain(log).quote(call(Work(), CostClass.FREE))
     assert log == ["scope.quote"]
 
 
 async def test_a_simulated_call_never_sends() -> None:
     work = Work()
-    outcome = await pipeline([]).run(call(work, simulated=True))
+    outcome = await build_chain([]).run(call(work, simulated=True))
     assert outcome.status is OutcomeStatus.SUCCEEDED
     assert work.ran == ["simulate"]
 
@@ -110,7 +110,7 @@ async def test_a_simulated_call_never_sends() -> None:
 async def test_an_error_in_the_work_reaches_every_finish() -> None:
     log: list[str] = []
     boom = RuntimeError("lost connection")
-    outcome = await pipeline(log).run(call(Work(error=boom)))
+    outcome = await build_chain(log).run(call(Work(error=boom)))
     assert outcome.status is OutcomeStatus.ERROR
     assert outcome.error is boom
     assert log[-2:] == ["ledger.finish:error", "scope.finish:error"]

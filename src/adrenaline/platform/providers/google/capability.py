@@ -3,13 +3,13 @@
 Nothing else reads provider credentials.
 """
 
-from adrenaline.kernel.factory import Engine
+from adrenaline.kernel.factory import Kernel
 from adrenaline.platform.providers.google import provider
 from adrenaline.platform.providers.google.provider import GoogleProvider
 
 
-def build(engine: Engine) -> GoogleProvider | None:
-    settings = engine.settings
+def build(kernel: Kernel) -> GoogleProvider | None:
+    settings = kernel.settings
     if settings.gcp_project is None or settings.gcp_bucket is None:
         return None
     google = GoogleProvider(
@@ -19,5 +19,5 @@ def build(engine: Engine) -> GoogleProvider | None:
         credentials=provider.load_credentials(settings.gcp_credentials_file),
         timeout_ms=settings.model_request_timeout_ms,
     )
-    engine.on_close(google.aclose)
+    kernel.on_close(google.aclose)
     return google

@@ -18,9 +18,9 @@ import yaml
 from pydantic import ConfigDict, Field, HttpUrl
 
 from adrenaline.core import trace
+from adrenaline.kernel.chain import Call, Middleware
 from adrenaline.kernel.contract import FrozenRequest, FrozenSchema
-from adrenaline.kernel.factory import Engine
-from adrenaline.kernel.pipeline import Call, Middleware
+from adrenaline.kernel.factory import Kernel
 from adrenaline.platform.catalog.capability import (
     BillingUnit,
     JobUsage,
@@ -204,5 +204,5 @@ class CostMiddleware(Middleware):
         call.price = price
 
 
-def build(engine: Engine) -> CostMiddleware:
-    return CostMiddleware(PricingCatalog.load(engine.get("platform.catalog", ModelCatalog)))
+def build(kernel: Kernel) -> CostMiddleware:
+    return CostMiddleware(PricingCatalog.load(kernel.get("platform.catalog", ModelCatalog)))

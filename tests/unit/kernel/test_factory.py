@@ -5,7 +5,7 @@ from pathlib import Path
 import pytest
 from google.oauth2.credentials import Credentials
 
-from adrenaline.bootstrap import build_engine
+from adrenaline.bootstrap import build_kernel
 from adrenaline.core.settings import Settings
 from adrenaline.kernel.factory import CapabilityUnavailableError
 from adrenaline.kernel.registry import RegistryError
@@ -29,15 +29,15 @@ def settings(repo_root: Path, tmp_path: Path, **extra: object) -> Settings:
 
 
 async def test_builds_without_provider_credentials(repo_root: Path, tmp_path: Path) -> None:
-    engine = build_engine(settings(repo_root, tmp_path), configure_logs=False)
-    assert engine.optional("platform.providers.google", GoogleProvider) is None
-    assert not engine.get("make.image", ImageStep).live  # plans, never sends
-    assert len(engine.get("platform.catalog", ModelCatalog)) == 5
-    assert engine.get("platform.skills", SkillLibrary).version
-    assert isinstance(engine.get("studio.api", Console), Console)
+    kernel = build_kernel(settings(repo_root, tmp_path), configure_logs=False)
+    assert kernel.optional("platform.providers.google", GoogleProvider) is None
+    assert not kernel.get("make.image", ImageStep).live  # plans, never sends
+    assert len(kernel.get("platform.catalog", ModelCatalog)) == 5
+    assert kernel.get("platform.skills", SkillLibrary).version
+    assert isinstance(kernel.get("studio.api", Console), Console)
     with pytest.raises(CapabilityUnavailableError):
-        engine.get("platform.providers.google", GoogleProvider)
-    await engine.aclose()
+        kernel.get("platform.providers.google", GoogleProvider)
+    await kernel.aclose()
 
 
 async def test_builds_the_google_provider_when_configured(
@@ -57,24 +57,24 @@ async def test_builds_the_google_provider_when_configured(
         gcp_bucket="gs://adrenaline-dev-media/lab",
         gcp_credentials_file="/keys/sa.json",
     )
-    engine = build_engine(config, configure_logs=False)
-    google = engine.get("platform.providers.google", GoogleProvider)
+    kernel = build_kernel(config, configure_logs=False)
+    google = kernel.get("platform.providers.google", GoogleProvider)
     assert google.storage.uri("x") == "gs://adrenaline-dev-media/lab/x"
-    image = engine.get("make.image", ImageStep)
+    image = kernel.get("make.image", ImageStep)
     assert image.live
-    assert image is engine.get("make.image", ImageStep)
+    assert image is kernel.get("make.image", ImageStep)
     assert seen == [Path("/keys/sa.json")]
-    await engine.aclose()
+    await kernel.aclose()
 
 
 async def test_refuses_what_it_cannot_build(repo_root: Path, tmp_path: Path) -> None:
-    engine = build_engine(settings(repo_root, tmp_path), configure_logs=False)
+    kernel = build_kernel(settings(repo_root, tmp_path), configure_logs=False)
     with pytest.raises(RegistryError, match="no node"):
-        engine.get("decide.nothing", object)
+        kernel.get("decide.nothing", object)
     with pytest.raises(RegistryError, match="no build"):
-        engine.get("platform.media", object)
+        kernel.get("platform.media", object)
     with pytest.raises(RegistryError, match="not an implemented capability"):
-        engine.get("plan", object)
+        kernel.get("plan", object)
     with pytest.raises(TypeError):
-        engine.get("platform.catalog", SkillLibrary)
-    await engine.aclose()
+        kernel.get("platform.catalog", SkillLibrary)
+    await kernel.aclose()

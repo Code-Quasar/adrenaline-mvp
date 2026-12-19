@@ -9,9 +9,9 @@ import pytest
 from adrenaline.core.actor import Actor, Role
 from adrenaline.core.errors import ConflictError
 from adrenaline.core.ids import UserId, WorkspaceId
+from adrenaline.kernel.chain import Call
 from adrenaline.kernel.contract import CostClass
 from adrenaline.kernel.modes import Mode
-from adrenaline.kernel.pipeline import Call
 from adrenaline.make.image.capability import ImageStep
 from adrenaline.make.image.schemas import KeyframeBrief
 from adrenaline.middleware.ledger.models import AttemptStatus
@@ -22,7 +22,7 @@ from adrenaline.platform.generation.capability import MediaKind, Rendered
 from adrenaline.platform.providers.errors import OutcomeUnknownError, ProviderError
 from adrenaline.platform.providers.google.nano_banana import ImageRequest, ImageResult
 from adrenaline.platform.tenancy.service import TenancyService
-from tests.chain import Chain
+from tests.harness import Harness
 from tests.media import ffmpeg_available, make_image
 
 pytestmark = pytest.mark.skipif(not ffmpeg_available(), reason="needs ffmpeg and ffprobe")
@@ -70,7 +70,7 @@ def service(nano: FakeNano, root: Path) -> ImageStep:
 async def test_keyframe_is_generated_stored_and_priced(
     sessions: SessionFactory, actor: Actor, png: bytes, tmp_path: Path
 ) -> None:
-    chain = Chain(sessions)
+    chain = Harness(sessions)
     keyframes = service(FakeNano(png), tmp_path)
     call = await chain.start(keyframes, actor, KeyframeBrief(prompt="A presenter."))
     assert call.estimate.usd == Decimal("0.050400")  # 1680 image tokens x $30/1M
@@ -91,7 +91,7 @@ async def test_keyframe_is_generated_stored_and_priced(
 async def test_refusal_is_a_recorded_failure(
     sessions: SessionFactory, actor: Actor, tmp_path: Path
 ) -> None:
-    chain = Chain(sessions)
+    chain = Harness(sessions)
     call = await chain.start(service(FakeNano(None), tmp_path), actor, KeyframeBrief(prompt="x"))
     view = await chain.run(call)
     assert view.status is AttemptStatus.FAILED
@@ -103,7 +103,7 @@ async def test_ambiguous_generation_is_recorded_not_retried(
     sessions: SessionFactory, actor: Actor, tmp_path: Path
 ) -> None:
     nano = FakeNano(None, error=OutcomeUnknownError("timeout", provider="google"))
-    chain = Chain(sessions)
+    chain = Harness(sessions)
     call = await chain.start(service(nano, tmp_path), actor, KeyframeBrief(prompt="x"))
     view = await chain.run(call)
     assert view.status is AttemptStatus.OUTCOME_UNKNOWN
@@ -116,7 +116,7 @@ async def test_plan_mode_stores_a_placeholder_and_bills_nothing(
     sessions: SessionFactory, actor: Actor, tmp_path: Path
 ) -> None:
     nano = FakeNano(None)
-    chain = Chain(sessions)
+    chain = Harness(sessions)
     call = await chain.start(
         service(nano, tmp_path), actor, KeyframeBrief(prompt="x"), mode=Mode.PLAN
     )

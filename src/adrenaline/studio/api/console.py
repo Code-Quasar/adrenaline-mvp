@@ -17,9 +17,9 @@ from adrenaline.core.errors import NotFoundError
 from adrenaline.core.ids import new_id
 from adrenaline.core.settings import Settings
 from adrenaline.kernel import modes
+from adrenaline.kernel.chain import Call, Work
 from adrenaline.kernel.graph import GraphBuilder
 from adrenaline.kernel.modes import Mode
-from adrenaline.kernel.pipeline import Call, Work
 from adrenaline.kernel.registry import Registry
 from adrenaline.kernel.runner import Runner
 from adrenaline.make.image.capability import NANO_BANANA_MODEL_ID, ImageStep

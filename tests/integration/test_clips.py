@@ -10,8 +10,8 @@ from adrenaline.core import trace
 from adrenaline.core.actor import Actor, Role
 from adrenaline.core.errors import ConflictError, NotFoundError
 from adrenaline.core.ids import UserId, WorkspaceId
+from adrenaline.kernel.chain import Call
 from adrenaline.kernel.contract import CostClass
-from adrenaline.kernel.pipeline import Call
 from adrenaline.make.video.capability import VideoStep
 from adrenaline.make.video.schemas import ClipBrief
 from adrenaline.middleware.ledger.models import AttemptStatus
@@ -23,7 +23,7 @@ from adrenaline.platform.generation.capability import JobSnapshot, JobState, Med
 from adrenaline.platform.providers.errors import OutcomeUnknownError, ProviderError
 from adrenaline.platform.providers.google.omni import OmniRequest
 from adrenaline.platform.tenancy.service import TenancyService
-from tests.chain import Chain
+from tests.harness import Harness
 from tests.media import ffmpeg_available, make_clip
 
 pytestmark = pytest.mark.skipif(not ffmpeg_available(), reason="needs ffmpeg and ffprobe")
@@ -102,7 +102,7 @@ async def test_clip_is_generated_stored_probed_and_priced(
     sessions: SessionFactory, actor: Actor, clip_bytes: bytes, tmp_path: Path
 ) -> None:
     omni = FakeOmni(clip_bytes)
-    chain = Chain(sessions)
+    chain = Harness(sessions)
     call = await chain.start(service(omni, tmp_path), actor, BRIEF, background=True)
     assert call.estimate.usd == Decimal("0.417024")  # 6s x 5792 tokens x $12/1M
     assert (await chain.view(call)).status is AttemptStatus.SUBMITTING
@@ -121,7 +121,7 @@ async def test_a_started_attempt_is_never_submitted_twice(
     sessions: SessionFactory, actor: Actor, clip_bytes: bytes, tmp_path: Path
 ) -> None:
     omni = FakeOmni(clip_bytes)
-    chain = Chain(sessions)
+    chain = Harness(sessions)
     call = await chain.start(service(omni, tmp_path), actor, BRIEF, background=True)
     await chain.run(call)
     with pytest.raises(ConflictError):
@@ -135,7 +135,7 @@ async def test_ambiguous_submit_is_recorded_not_retried(
     omni = FakeOmni(
         clip_bytes, submit_error=OutcomeUnknownError("gateway timeout", provider="google")
     )
-    chain = Chain(sessions)
+    chain = Harness(sessions)
     call = await chain.start(service(omni, tmp_path), actor, BRIEF, background=True)
     view = await chain.run(call)
     assert view.status is AttemptStatus.OUTCOME_UNKNOWN
@@ -150,7 +150,7 @@ async def test_unknown_outcome_is_settled_from_the_written_video(
 ) -> None:
     omni = FakeOmni(clip_bytes, submit_error=OutcomeUnknownError("timeout", provider="google"))
     clips = service(omni, tmp_path)
-    chain = Chain(sessions)
+    chain = Harness(sessions)
     call = await chain.start(clips, actor, BRIEF, background=True)
     await chain.run(call)
     assert call.attempt_id is not None
@@ -174,7 +174,7 @@ async def test_a_running_clip_is_picked_back_up(
     omni = FakeOmni(clip_bytes)
     clips = service(omni, tmp_path)
     clips.wait_timeout_s = 0  # give up after the first poll: the job is still running
-    chain = Chain(sessions)
+    chain = Harness(sessions)
     call = await chain.start(clips, actor, BRIEF, background=True)
     view = await chain.run(call)
     assert view.status is AttemptStatus.RUNNING
@@ -191,7 +191,7 @@ async def test_provider_failure_is_recorded(
 ) -> None:
     omni = FakeOmni(clip_bytes)
     omni.polls = [snapshot(JobState.FAILED)]
-    chain = Chain(sessions)
+    chain = Harness(sessions)
     call = await chain.start(service(omni, tmp_path), actor, BRIEF, background=True)
     view = await chain.run(call)
     assert view.status is AttemptStatus.FAILED
@@ -201,7 +201,7 @@ async def test_provider_failure_is_recorded(
 async def test_attempts_are_private_to_their_workspace(
     sessions: SessionFactory, actor: Actor, clip_bytes: bytes, tmp_path: Path
 ) -> None:
-    chain = Chain(sessions)
+    chain = Harness(sessions)
     call = await chain.start(service(FakeOmni(clip_bytes), tmp_path), actor, BRIEF)
     assert call.attempt_id is not None
     stranger = await TenancyService(sessions).create_workspace(UserId(uuid4()), "Other")
@@ -215,7 +215,7 @@ async def test_a_run_is_traced_middleware_by_middleware_and_saved(
     writer, hub = EventWriter(sessions), TraceHub()
     trace.add_sink(writer)
     trace.add_sink(hub)
-    chain = Chain(sessions)
+    chain = Harness(sessions)
     try:
         with trace.run():
             call = await chain.start(service(FakeOmni(clip_bytes), tmp_path), actor, BRIEF)

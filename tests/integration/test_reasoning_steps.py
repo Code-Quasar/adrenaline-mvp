@@ -28,7 +28,7 @@ from adrenaline.platform.reasoning.capability import (
 from adrenaline.platform.tenancy.service import TenancyService
 from adrenaline.understand.product.capability import ProductStep
 from adrenaline.understand.product.schemas import ProductProfile, ProductSource
-from tests.chain import Chain
+from tests.harness import Harness
 
 PROFILE: dict[str, Any] = {
     "name": "Pocket Blender",
@@ -71,7 +71,7 @@ def product(reasoner: Reasoner | None, root: Path) -> ProductStep:
     return ProductStep(runtime)
 
 
-async def start(chain: Chain, step: ProductStep, actor: Actor, mode: Mode) -> Any:
+async def start(chain: Harness, step: ProductStep, actor: Actor, mode: Mode) -> Any:
     return await chain.start(
         step, actor, SOURCE, node="understand.product", mode=mode, cost=CostClass.REASONING
     )
@@ -80,7 +80,7 @@ async def start(chain: Chain, step: ProductStep, actor: Actor, mode: Mode) -> An
 async def test_a_live_step_is_recorded_priced_and_saved(
     sessions: SessionFactory, actor: Actor, tmp_path: Path
 ) -> None:
-    chain, fake = Chain(sessions), FakeReasoner()
+    chain, fake = Harness(sessions), FakeReasoner()
     call = await start(chain, product(fake, tmp_path), actor, Mode.PREVIEW)
     assert call.estimate.usd > 0
 
@@ -103,7 +103,7 @@ async def test_a_live_step_is_recorded_priced_and_saved(
 async def test_plan_mode_records_the_request_and_asks_nothing(
     sessions: SessionFactory, actor: Actor, tmp_path: Path
 ) -> None:
-    chain, fake = Chain(sessions), FakeReasoner()
+    chain, fake = Harness(sessions), FakeReasoner()
     call = await start(chain, product(fake, tmp_path), actor, Mode.PLAN)
 
     outcome = await chain.runner.run(call)
@@ -121,13 +121,13 @@ async def test_a_step_with_no_model_runs_only_in_plan_mode(
     sessions: SessionFactory, actor: Actor, tmp_path: Path
 ) -> None:
     with pytest.raises(CapabilityUnavailableError):
-        await start(Chain(sessions), product(None, tmp_path), actor, Mode.PREVIEW)
+        await start(Harness(sessions), product(None, tmp_path), actor, Mode.PREVIEW)
 
 
 async def test_an_answer_that_never_fits_fails_the_attempt(
     sessions: SessionFactory, actor: Actor, tmp_path: Path
 ) -> None:
-    chain = Chain(sessions)
+    chain = Harness(sessions)
     fake = FakeReasoner(MalformedAnswerError("never fits", provider="openai_compat"))
     call = await start(chain, product(fake, tmp_path), actor, Mode.PREVIEW)
 

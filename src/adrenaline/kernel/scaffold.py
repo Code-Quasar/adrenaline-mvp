@@ -382,7 +382,7 @@ Rules:
 
 _REASONING = '''"""TODO: what this step decides, from what, and why it is grounded."""
 
-from adrenaline.kernel.factory import Engine
+from adrenaline.kernel.factory import Kernel
 from adrenaline.platform.reasoning.capability import ReasoningRuntime, ReasoningStep, read_prompt
 from {module}.schemas import {name}, {name}Brief
 
@@ -395,16 +395,16 @@ class {name}Step(ReasoningStep[{name}Brief, {name}]):
         return brief.model_dump_json(indent=2)
 
 
-def build(engine: Engine) -> {name}Step:
-    return {name}Step(engine.get("platform.reasoning", ReasoningRuntime))
+def build(kernel: Kernel) -> {name}Step:
+    return {name}Step(kernel.get("platform.reasoning", ReasoningRuntime))
 '''
 
 _MEDIA = '''"""TODO: what this step makes, with which model."""
 
 from collections.abc import Mapping
 
-from adrenaline.kernel.factory import Engine
-from adrenaline.kernel.pipeline import Call, Outcome
+from adrenaline.kernel.factory import Kernel
+from adrenaline.kernel.chain import Call, Outcome
 from adrenaline.platform.assets.capability import LocalMediaStore, MediaStore
 from adrenaline.platform.catalog.capability import BillingUnit, ModelCatalog, ModelSpec
 from adrenaline.platform.generation.capability import MediaStep
@@ -434,9 +434,9 @@ class {name}Step(MediaStep[{name}Brief, {name}Request]):
         raise NotImplementedError
 
 
-def build(engine: Engine) -> {name}Step:
+def build(kernel: Kernel) -> {name}Step:
     return {name}Step(
-        engine.get("platform.catalog", ModelCatalog), engine.get("platform.assets", LocalMediaStore)
+        kernel.get("platform.catalog", ModelCatalog), kernel.get("platform.assets", LocalMediaStore)
     )
 '''
 
@@ -444,8 +444,8 @@ _JOB = '''"""TODO: what this step makes, with which model, as a long job."""
 
 from collections.abc import Mapping
 
-from adrenaline.kernel.factory import Engine
-from adrenaline.kernel.pipeline import Call
+from adrenaline.kernel.factory import Kernel
+from adrenaline.kernel.chain import Call
 from adrenaline.platform.assets.capability import LocalMediaStore, MediaStore
 from adrenaline.platform.catalog.capability import BillingUnit, ModelCatalog, ModelSpec
 from adrenaline.platform.generation.capability import JobSnapshot, JobStep
@@ -484,15 +484,15 @@ class {name}Step(JobStep[{name}Brief, {name}Request]):
         raise NotImplementedError
 
 
-def build(engine: Engine) -> {name}Step:
+def build(kernel: Kernel) -> {name}Step:
     return {name}Step(
-        engine.get("platform.catalog", ModelCatalog), engine.get("platform.assets", LocalMediaStore)
+        kernel.get("platform.catalog", ModelCatalog), kernel.get("platform.assets", LocalMediaStore)
     )
 '''
 
 _COMPUTE = '''"""TODO: what this step works out, locally and for free."""
 
-from adrenaline.kernel.factory import Engine
+from adrenaline.kernel.factory import Kernel
 from adrenaline.kernel.step import ComputeStep
 from {module}.schemas import {name}, {name}Brief
 
@@ -504,7 +504,7 @@ class {name}Step(ComputeStep[{name}Brief, {name}]):
         raise NotImplementedError
 
 
-def build(engine: Engine) -> {name}Step:
+def build(kernel: Kernel) -> {name}Step:
     return {name}Step()
 '''
 
@@ -517,57 +517,57 @@ _STEPS = {
 
 _SERVICE = '''"""TODO: what this part of the platform does for the engine."""
 
-from adrenaline.kernel.factory import Engine
+from adrenaline.kernel.factory import Kernel
 
 
 class {name}:
     """TODO: the service the engine builds once and hands to whoever asks."""
 
 
-def build(engine: Engine) -> {name}:
+def build(kernel: Kernel) -> {name}:
     return {name}()
 '''
 
 _MIDDLEWARE = '''"""TODO: what this middleware does to every call it wraps."""
 
-from adrenaline.kernel.factory import Engine
-from adrenaline.kernel.pipeline import Middleware
+from adrenaline.kernel.factory import Kernel
+from adrenaline.kernel.chain import Middleware
 
 
 class {name}(Middleware):
     """Override the passes it takes part in: quote, start, send, finish."""
 
 
-def build(engine: Engine) -> {name}:
+def build(kernel: Kernel) -> {name}:
     return {name}()
 '''
 
-_TEST_BUILT = """from adrenaline.kernel.testing import offline_engine
+_TEST_BUILT = """from adrenaline.kernel.testing import offline_kernel
 from {module}.capability import {cls}
 
 
 def test_{leaf}_is_built_by_the_engine() -> None:
-    assert isinstance(offline_engine().get("{node_id}", {cls}), {cls})
+    assert isinstance(offline_kernel().get("{node_id}", {cls}), {cls})
 """
 
-_TEST_STEP = """from adrenaline.kernel.testing import offline_engine
+_TEST_STEP = """from adrenaline.kernel.testing import offline_kernel
 from {module}.capability import {name}Step
 from {module}.schemas import {name}Brief
 
 
 def test_{leaf}_is_a_step_from_its_brief_to_its_result() -> None:
-    step = offline_engine().get("{node_id}", {name}Step)
+    step = offline_kernel().get("{node_id}", {name}Step)
     assert step.brief_type() is {name}Brief
     assert step.result_type().__name__ == "{result}"
 """
 
-_TEST_REASONING = """from adrenaline.kernel.testing import offline_engine
+_TEST_REASONING = """from adrenaline.kernel.testing import offline_kernel
 from {module}.capability import {name}Step
 from {module}.schemas import {name}, {name}Brief
 
 
 def test_{leaf}_quotes_one_answer_in_its_schema() -> None:
-    step = offline_engine().get("{node_id}", {name}Step)
+    step = offline_kernel().get("{node_id}", {name}Step)
     assert step.result_type() is {name}
     quote = step.quote({name}Brief())
     assert quote.request.schema_name == "{name}"

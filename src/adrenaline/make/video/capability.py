@@ -10,8 +10,8 @@ from collections.abc import Mapping
 from pathlib import Path
 from typing import Protocol
 
-from adrenaline.kernel.factory import Engine
-from adrenaline.kernel.pipeline import Call
+from adrenaline.kernel.chain import Call
+from adrenaline.kernel.factory import Kernel
 from adrenaline.make.video.compiler import COMPILER_VERSION, compile_clip
 from adrenaline.make.video.schemas import ClipBrief
 from adrenaline.platform.assets.capability import LocalMediaStore, MediaStore
@@ -127,11 +127,11 @@ def _output_folder(call: Call) -> str:
     return f"{call.actor.workspace_id}/{call.attempt_id}"
 
 
-def build(engine: Engine) -> VideoStep:
+def build(kernel: Kernel) -> VideoStep:
     """Without Google credentials the step is offline: it plans, it never sends."""
-    google = engine.optional("platform.providers.google", GoogleProvider)
+    google = kernel.optional("platform.providers.google", GoogleProvider)
     return VideoStep(
-        engine.get("platform.catalog", ModelCatalog),
+        kernel.get("platform.catalog", ModelCatalog),
         OmniAdapter(google) if google is not None else None,
-        engine.get("platform.assets", LocalMediaStore),
+        kernel.get("platform.assets", LocalMediaStore),
     )

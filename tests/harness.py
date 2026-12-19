@@ -5,9 +5,9 @@ from typing import cast
 from uuid import UUID
 
 from adrenaline.core.actor import Actor
+from adrenaline.kernel.chain import Call, Chain, Link, Middleware, Work
 from adrenaline.kernel.contract import CostClass, MiddlewareManifest
 from adrenaline.kernel.modes import Mode
-from adrenaline.kernel.pipeline import Call, Middleware, Pipeline, Step, Work
 from adrenaline.kernel.registry import Registry
 from adrenaline.kernel.runner import Runner
 from adrenaline.middleware.approval.capability import Approval
@@ -20,7 +20,7 @@ from adrenaline.platform.catalog.capability import ModelCatalog
 from adrenaline.platform.db.session import SessionFactory
 
 
-class Chain:
+class Harness:
     def __init__(self, sessions: SessionFactory, *, cap_usd: Decimal = Decimal("2.00")) -> None:
         self.recorder = AttemptRecorder(sessions)
         self.cost = CostMiddleware(PricingCatalog.load(ModelCatalog.load()))
@@ -33,13 +33,13 @@ class Chain:
             "middleware.quality": QualityCheck(),
         }
         registry = Registry.discover()
-        self.pipeline = Pipeline(
+        self.chain = Chain(
             [
-                Step(node, cast(MiddlewareManifest, registry.get(node).manifest), middleware)
+                Link(node, cast(MiddlewareManifest, registry.get(node).manifest), middleware)
                 for node, middleware in built.items()
             ]
         )
-        self.runner = Runner(self.pipeline, registry)
+        self.runner = Runner(self.chain, registry)
 
     async def start(
         self,

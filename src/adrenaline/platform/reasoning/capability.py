@@ -21,9 +21,9 @@ from typing import Any, ClassVar
 from pydantic import BaseModel, ValidationError
 
 from adrenaline.core.errors import ConflictError
+from adrenaline.kernel.chain import Call, Outcome, OutcomeStatus
 from adrenaline.kernel.contract import FrozenRequest
-from adrenaline.kernel.factory import Engine
-from adrenaline.kernel.pipeline import Call, Outcome, OutcomeStatus
+from adrenaline.kernel.factory import Kernel
 from adrenaline.kernel.step import Step
 from adrenaline.platform.assets.capability import LocalMediaStore, MediaStore
 from adrenaline.platform.catalog.capability import (
@@ -216,16 +216,16 @@ def json_text(content: str) -> str:
     return text[start : end + 1] if start != -1 and end > start else text
 
 
-def build(engine: Engine) -> ReasoningRuntime:
+def build(kernel: Kernel) -> ReasoningRuntime:
     """Always built: without an endpoint, steps can still be quoted and simulated."""
-    client = engine.optional("platform.providers.openai_compat", ChatClient)
-    models = engine.get("platform.catalog", ModelCatalog)
-    model = models.get(engine.settings.llm_model)
+    client = kernel.optional("platform.providers.openai_compat", ChatClient)
+    models = kernel.get("platform.catalog", ModelCatalog)
+    model = models.get(kernel.settings.llm_model)
     if Capability.REASONING not in model.capabilities:
         raise ValueError(f"llm_model {model.id} is not a reasoning model")
     return ReasoningRuntime(
         models=models,
         reasoner=ChatReasoner(client) if client is not None else None,
-        media=engine.get("platform.assets", LocalMediaStore),
-        model_id=engine.settings.llm_model,
+        media=kernel.get("platform.assets", LocalMediaStore),
+        model_id=kernel.settings.llm_model,
     )

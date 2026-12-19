@@ -130,7 +130,7 @@ and version; its answer schema is its result type. Every engine feature is a
 `Step[Brief, Result]` (`kernel/step.py`) of one kind: `ReasoningStep` for an
 LLM answer, `MediaStep` and `JobStep` (`platform/generation/`) for a model
 that makes an image or a clip and returns it as `Rendered`. Every caller runs
-a step through `engine.runner` (`kernel/runner.py`), which takes the step's
+a step through `kernel.runner` (`kernel/runner.py`), which takes the step's
 node from its folder and its cost class from that node's manifest. A step is
 engine work like a clip: the kernel runs it
 through the middleware, so it is quoted from the catalog price, simulated in
@@ -177,7 +177,7 @@ that says which area it belongs to:
   a library query) into one of its settings.
 - **Middleware** (`middleware/`): scope, settings, mode, cost, approval, policy,
   ledger and quality. The kernel runs them as a chain, by `order`, around every
-  feature call whose cost class they apply to (`kernel/pipeline.py`). A feature
+  feature call whose cost class they apply to (`kernel/chain.py`). A feature
   never imports them: it only quotes, sends, simulates and resumes its work.
 - **Platform** (`platform/`): database, media store, model catalog, provider
   clients, tenancy, skills. **App** (`studio/`): the console API, the lab and

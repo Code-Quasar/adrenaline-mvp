@@ -7,8 +7,8 @@ or advisory judgement and never triggers regeneration by itself.
 from typing import Any
 
 from adrenaline.core import trace
-from adrenaline.kernel.factory import Engine
-from adrenaline.kernel.pipeline import Call, Middleware, Outcome, OutcomeStatus
+from adrenaline.kernel.chain import Call, Middleware, Outcome, OutcomeStatus
+from adrenaline.kernel.factory import Kernel
 from adrenaline.platform.media.capability import Expectation, ImageProbe, MediaProbe
 
 # Generated clips may differ from the requested length by a few frames.
@@ -60,5 +60,5 @@ def _report_checks(issues: list[str], **details: Any) -> None:
     trace.event("media", "checks", status="error" if issues else "ok", issues=issues, **details)
 
 
-def build(engine: Engine) -> QualityCheck:
+def build(kernel: Kernel) -> QualityCheck:
     return QualityCheck()

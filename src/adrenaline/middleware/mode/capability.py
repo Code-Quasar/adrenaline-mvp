@@ -1,8 +1,8 @@
 """Mode middleware: whether a call runs live is decided here, once, from its cost class."""
 
 from adrenaline.kernel import modes
-from adrenaline.kernel.factory import CapabilityUnavailableError, Engine
-from adrenaline.kernel.pipeline import Call, Middleware
+from adrenaline.kernel.chain import Call, Middleware
+from adrenaline.kernel.factory import CapabilityUnavailableError, Kernel
 
 
 class ModeSwitch(Middleware):
@@ -24,5 +24,5 @@ def _require_live(call: Call) -> None:
         )
 
 
-def build(engine: Engine) -> ModeSwitch:
+def build(kernel: Kernel) -> ModeSwitch:
     return ModeSwitch()

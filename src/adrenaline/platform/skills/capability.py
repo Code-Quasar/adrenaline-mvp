@@ -13,7 +13,7 @@ from pathlib import Path
 
 import yaml
 
-from adrenaline.kernel.factory import Engine
+from adrenaline.kernel.factory import Kernel
 
 _FRONTMATTER = re.compile(r"\A---\n(.*?)\n---\n?(.*)\Z", re.DOTALL)
 _NAME = re.compile(r"^[a-z0-9]+(-[a-z0-9]+)*$")
@@ -117,5 +117,5 @@ def _content_hash(root: Path) -> str:
     return digest.hexdigest()[:16]
 
 
-def build(engine: Engine) -> SkillLibrary:
-    return SkillLibrary.load(engine.settings.skills_root)
+def build(kernel: Kernel) -> SkillLibrary:
+    return SkillLibrary.load(kernel.settings.skills_root)

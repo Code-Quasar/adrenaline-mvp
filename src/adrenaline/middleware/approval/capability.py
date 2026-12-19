@@ -4,8 +4,8 @@ from decimal import Decimal
 
 from adrenaline.core import trace
 from adrenaline.core.errors import ConflictError
-from adrenaline.kernel.factory import Engine
-from adrenaline.kernel.pipeline import Call, Middleware
+from adrenaline.kernel.chain import Call, Middleware
+from adrenaline.kernel.factory import Kernel
 from adrenaline.middleware.cost.capability import estimate_of
 
 
@@ -30,5 +30,5 @@ class Approval(Middleware):
         trace.event("approval", "approved", status="ok", usd=estimated, cap=self.cap_usd)
 
 
-def build(engine: Engine) -> Approval:
-    return Approval(engine.settings.console_max_usd)
+def build(kernel: Kernel) -> Approval:
+    return Approval(kernel.settings.console_max_usd)

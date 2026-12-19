@@ -6,7 +6,7 @@ import httpx
 import pytest
 from pydantic import BaseModel
 
-from adrenaline.kernel.testing import offline_engine
+from adrenaline.kernel.testing import offline_kernel
 from adrenaline.platform.assets.capability import LocalMediaStore
 from adrenaline.platform.catalog.capability import BillingUnit, ModelCatalog
 from adrenaline.platform.providers.openai_compat.client import ChatClient
@@ -116,18 +116,18 @@ async def test_gives_up_after_two_bad_answers() -> None:
 
 
 def test_runs_offline_without_an_endpoint() -> None:
-    runtime = offline_engine().get("platform.reasoning", ReasoningRuntime)
+    runtime = offline_kernel().get("platform.reasoning", ReasoningRuntime)
     assert runtime.reasoner is None
     assert runtime.model_id == MODEL_ID
 
 
 def test_live_with_an_endpoint() -> None:
-    engine = offline_engine(llm_base_url="https://llm.test/v1", llm_api_key="k")
-    assert isinstance(engine.get("platform.reasoning", ReasoningRuntime).reasoner, ChatReasoner)
+    kernel = offline_kernel(llm_base_url="https://llm.test/v1", llm_api_key="k")
+    assert isinstance(kernel.get("platform.reasoning", ReasoningRuntime).reasoner, ChatReasoner)
 
 
 def test_refuses_a_model_that_cannot_reason() -> None:
     with pytest.raises(ValueError, match="not a reasoning model"):
-        offline_engine(llm_model="google/gemini-nano-banana-2.1").get(
+        offline_kernel(llm_model="google/gemini-nano-banana-2.1").get(
             "platform.reasoning", ReasoningRuntime
         )

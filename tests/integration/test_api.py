@@ -22,7 +22,7 @@ from adrenaline.platform.providers.google.omni import OmniRequest
 from adrenaline.platform.tenancy.service import TenancyService
 from adrenaline.studio.api.app import create_app
 from adrenaline.studio.api.console import Console
-from tests.chain import Chain
+from tests.harness import Harness
 from tests.media import ffmpeg_available, make_image
 
 pytestmark = pytest.mark.skipif(not ffmpeg_available(), reason="needs ffmpeg and ffprobe")
@@ -99,7 +99,7 @@ def _console(
 ) -> Console:
     models = ModelCatalog.load()
     media = LocalMediaStore(root)
-    chain = Chain(sessions)
+    chain = Harness(sessions)
     images = nano if provider_available and nano is not None else None
     omni = UnusedOmni() if provider_available else None
     return Console(

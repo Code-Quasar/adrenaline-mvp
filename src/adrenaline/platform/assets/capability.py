@@ -15,7 +15,7 @@ from pathlib import Path
 from typing import Protocol
 
 from adrenaline.core import trace
-from adrenaline.kernel.factory import Engine
+from adrenaline.kernel.factory import Kernel
 
 _KEY = re.compile(r"^[a-z0-9][a-z0-9._-]*(/[a-z0-9][a-z0-9._-]*)*$")
 _CHUNK = 1024 * 1024
@@ -129,5 +129,5 @@ class _AtomicWriter:
             self._temp.unlink(missing_ok=True)
 
 
-def build(engine: Engine) -> LocalMediaStore:
-    return LocalMediaStore(engine.settings.media_root)
+def build(kernel: Kernel) -> LocalMediaStore:
+    return LocalMediaStore(kernel.settings.media_root)

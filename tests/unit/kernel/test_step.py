@@ -3,8 +3,8 @@ from typing import Any, cast
 import pytest
 
 from adrenaline.core.errors import ConflictError
+from adrenaline.kernel.chain import Call, Outcome, OutcomeStatus
 from adrenaline.kernel.contract import FrozenSchema
-from adrenaline.kernel.pipeline import Call, Outcome, OutcomeStatus
 from adrenaline.kernel.step import Step
 
 
