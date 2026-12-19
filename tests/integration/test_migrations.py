@@ -3,10 +3,10 @@ from alembic.migration import MigrationContext
 from pydantic import SecretStr
 from sqlalchemy import Connection, inspect
 
-from adrenaline.db import migrate
-from adrenaline.db.base import Base
-from adrenaline.db.models import import_all_models
-from adrenaline.db.session import create_engine
+from adrenaline.platform.db import migrate
+from adrenaline.platform.db.base import Base
+from adrenaline.platform.db.session import create_engine
+from adrenaline.platform.db.tables import import_all_models
 
 
 def _drift(connection: Connection) -> list[object]:

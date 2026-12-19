@@ -1,4 +1,6 @@
 export type Mode = "keyframe" | "clip";
+/** plan: exact request and price recorded, nothing sent ($0). produce: really generate. */
+export type RunMode = "plan" | "produce";
 
 export interface Options {
   max_usd: string;
@@ -60,6 +62,7 @@ export interface Attempt {
   created_at: string;
   request: Record<string, unknown>;
   background: boolean;
+  simulated: boolean;
   status: string;
   provider_job_id: string | null;
   estimated_usd: string;

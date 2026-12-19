@@ -46,9 +46,40 @@ class Settings(BaseSettings):
     )
     # Where model inputs and outputs are exchanged with Google: gs://bucket[/prefix]
     gcp_bucket: str | None = None
-    model_request_timeout_ms: int = Field(default=120_000, gt=0)
+    # One request waits for the whole generation: an Omni clip takes 35 s to over 2 min,
+    # and a request given up on may still finish and be billed, unrecorded.
+    model_request_timeout_ms: int = Field(default=600_000, gt=0)
+
+    # Reasoning: `llm_model` is the catalog model every reasoning step runs on.
+    # A Google model runs on the Gemini platform in our GCP project, with the
+    # project and bucket below. Any other runs on an OpenAI-compatible endpoint
+    # when the URL and key are set. Without its provider, reasoning steps are
+    # quoted and simulated but never sent.
+    llm_model: str = "google/gemini-4-hydrogen"
+    # How hard Gemini thinks: low, medium, high (Google's default) or xhigh.
+    # Thinking is billed as output, so it is most of a reasoning call's cost.
+    llm_thinking_level: Literal["low", "medium", "high", "xhigh"] = "high"
+    # Catalog models a reasoning step answers on, in order, when the one before has no
+    # capacity (429): Gemini 4 is often refused to new pay-as-you-go projects.
+    llm_fallback_models: tuple[str, ...] = ("google/gemini-3.8-flash",)
+    # Where Gemini reasons, when not `gcp_location`: models are served per location
+    # (global, us, eu), and one location's shared capacity can be full while another's
+    # is not.
+    llm_location: str | None = None
+    llm_base_url: str | None = None
+    llm_api_key: SecretStr | None = None
+    llm_timeout_s: float = Field(default=300.0, gt=0)
+
+    # Sound effects come from Freesound when a key is set (freesound.org/apiv2/apply);
+    # without it, ads are cut without effects.
+    freesound_api_key: SecretStr | None = None
 
     media_root: Path = Path("var/media")
+    # Licensed music the engine may score ads with: audio files and a library.yaml.
+    music_library: Path = Path("var/library/music")
+    # The Remotion editor that draws the edit (`npm install` in it once); without it,
+    # or without Node, cuts are drawn with ffmpeg.
+    editor_root: Path | None = Path("editor")
     # Most one console generation may cost; the server refuses anything above it.
     console_max_usd: Decimal = Field(default=Decimal("2.00"), gt=0)
     skills_root: Path = Path("skills")
@@ -69,4 +100,7 @@ class Settings(BaseSettings):
 
     def secret_values(self) -> list[str]:
         """Every configured secret, for log redaction."""
-        return [self.database_url.get_secret_value()]
+        secrets = [self.database_url.get_secret_value()]
+        if self.llm_api_key is not None:
+            secrets.append(self.llm_api_key.get_secret_value())
+        return secrets

@@ -14,7 +14,7 @@ export function ResultPanel({ attempt, onUseKeyframe, onResume }: Props) {
           <span className="eyebrow">Output</span>
           <h2>Result</h2>
         </div>
-        {attempt && <Status status={attempt.status} />}
+        {attempt && <Status status={attempt.simulated ? "simulated" : attempt.status} />}
       </div>
       {!attempt && (
         <div className="result-empty">
@@ -33,7 +33,7 @@ export function ResultPanel({ attempt, onUseKeyframe, onResume }: Props) {
             </div>
           ) : (
             <div className="result-empty active">
-              <strong>{statusCopy(attempt.status)}</strong>
+              <strong>{attempt.simulated ? "Simulated: nothing was sent or billed. The request and price are exact." : statusCopy(attempt.status)}</strong>
               {attempt.error && <p>{attempt.error}</p>}
             </div>
           )}

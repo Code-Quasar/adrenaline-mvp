@@ -29,7 +29,7 @@ export function History({ attempts, selected, onSelect }: Props) {
               <strong>{attempt.kind}</strong>
               <small>{attempt.id.slice(0, 8)} · {new Date(attempt.created_at).toLocaleString()}</small>
             </span>
-            <span className={`status status-${attempt.status}`}>{attempt.status.replaceAll("_", " ")}</span>
+            <span className={`status status-${attempt.simulated ? "simulated" : attempt.status}`}>{attempt.simulated ? "simulated" : attempt.status.replaceAll("_", " ")}</span>
             <span className="history-cost">${Number(attempt.actual_usd ?? attempt.estimated_usd).toFixed(3)}</span>
           </button>
         ))}

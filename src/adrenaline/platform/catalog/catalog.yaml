@@ -1,0 +1,145 @@
+# Foundation models Adrenaline may call. Reviewed like code: every value comes
+# from the provider's documentation (docs_url). Limits a model's compiler or
+# planner must respect live here, not in prompts.
+models:
+  - id: google/gemini-4-hydrogen
+    provider: google
+    api_model: gemini-4-hydrogen
+    display_name: Gemini 4 Hydrogen
+    docs_url: https://docs.cloud.google.com/gemini/platform/models/gemini/4-hydrogen
+    capabilities: [reasoning, function_calling, structured_output, media_understanding]
+    inputs: [text, image, video, audio, document]
+    outputs: [text]
+    max_concurrency: 16
+    limits:
+      kind: reasoning
+      context_window_tokens: 1048576
+      default_max_output_tokens: 65536
+      thinking_levels: [low, medium, high, xhigh]
+
+  # The fallback when Gemini 4 has no capacity for the project (429). Stable;
+  # thinking levels low, medium (default) and high only.
+  - id: google/gemini-3.8-flash
+    provider: google
+    api_model: gemini-3.8-flash
+    display_name: Gemini 3.8 Flash
+    docs_url: https://docs.cloud.google.com/gemini/platform/models/gemini/3-8-flash
+    capabilities: [reasoning, function_calling, structured_output, media_understanding]
+    inputs: [text, image, video, audio, document]
+    outputs: [text]
+    max_concurrency: 16
+    limits:
+      kind: reasoning
+      context_window_tokens: 1048576
+      default_max_output_tokens: 65536
+      thinking_levels: [low, medium, high]
+
+  - id: google/gemini-4-neon
+    provider: google
+    api_model: gemini-4-neon
+    display_name: Gemini 4 Neon
+    docs_url: https://docs.cloud.google.com/gemini/platform/models/gemini/4-neon
+    capabilities: [reasoning, function_calling, structured_output, media_understanding]
+    inputs: [text, image, video, audio, document]
+    outputs: [text]
+    max_concurrency: 8
+    limits:
+      kind: reasoning
+      context_window_tokens: 1048576
+      default_max_output_tokens: 65536
+      thinking_levels: [low, medium, high, xhigh]
+
+  # The interim reasoning model, on Featherless's OpenAI-compatible API, kept as a
+  # fallback to Gemini. Limits and prices from GET /v1/models.
+  - id: featherless/deepseek-v4-pro
+    provider: featherless
+    api_model: deepseek-v4-pro
+    api_name: deepseek-ai/DeepSeek-V4-Pro
+    display_name: DeepSeek V4 Pro (Featherless)
+    docs_url: https://featherless.ai/models/deepseek-ai/DeepSeek-V4-Pro
+    capabilities: [reasoning, function_calling, structured_output]
+    inputs: [text]
+    outputs: [text]
+    max_concurrency: 1
+    limits:
+      kind: reasoning
+      context_window_tokens: 262144
+      default_max_output_tokens: 16384
+
+  - id: google/gemini-nano-banana-2.1
+    provider: google
+    api_model: gemini-nano-banana-2.1
+    display_name: Nano Banana 2.1
+    docs_url: https://ai.google.dev/gemini-api/docs/models/gemini-nano-banana-2.1
+    capabilities: [image_generation, image_editing]
+    inputs: [text, image]
+    outputs: [image]
+    max_concurrency: 4
+    limits:
+      kind: image
+      aspect_ratios: ["1:1", "1:4", "1:8", "2:3", "3:2", "3:4", "4:1", "4:3", "4:5", "5:4", "8:1", "9:16", "16:9", "21:9"]
+      image_sizes: [1K, 2K, 4K]
+      max_reference_images: 14
+      max_object_references: 10
+      max_character_references: 4
+      # Billed output tokens per image, from the pricing page. The image
+      # generation guide lists 2520 tokens for 4K; the pricing page's 3780
+      # (= $0.113) is used because it is what estimates must not undershoot.
+      output_tokens_per_image: {1K: 1120, 2K: 1680, 4K: 3780}
+
+  # The image model in use: on the Gemini platform (our GCP project), the Interactions
+  # API serves Nano Banana 3, not 2.1. Same prices and output tokens per size as 2.1.
+  - id: google/gemini-nano-banana-3
+    provider: google
+    api_model: gemini-nano-banana-3
+    display_name: Nano Banana 3
+    docs_url: https://docs.cloud.google.com/gemini/platform/models/gemini/nano-banana-3
+    capabilities: [image_generation, image_editing]
+    inputs: [text, image]
+    outputs: [image]
+    max_concurrency: 4
+    limits:
+      kind: image
+      aspect_ratios: ["1:1", "1:4", "1:8", "2:3", "3:2", "3:4", "4:1", "4:3", "4:5", "5:4", "8:1", "9:16", "16:9", "21:9"]
+      image_sizes: [1K, 2K, 4K]
+      max_reference_images: 14
+      max_object_references: 10
+      max_character_references: 4
+      # Billed output tokens per image, from the pricing page. The image
+      # generation guide lists 2520 tokens for 4K; the pricing page's 3780
+      # (= $0.113) is used because it is what estimates must not undershoot.
+      output_tokens_per_image: {1K: 1120, 2K: 1680, 4K: 3780}
+
+  - id: google/gemini-omni-1.2-flash
+    provider: google
+    api_model: gemini-omni-1.2-flash
+    display_name: Gemini Omni 1.2 Flash
+    docs_url: https://ai.google.dev/gemini-api/docs/models/gemini-omni-flash
+    capabilities: [audiovisual_generation, video_editing, video_extension]
+    # No audio input: audio references and voice editing are unsupported.
+    inputs: [text, image, video]
+    outputs: [video]
+    max_concurrency: 3
+    # Vertex grants a new project 3 Omni requests a minute (generate_content_requests_
+    # per_minute_per_project_per_base_model); more are refused with a 429.
+    requests_per_minute: 3
+    limits:
+      kind: video
+      duration_s: {min: 3, max: 15, default: 10}
+      first_last_frame_max_s: 10
+      aspect_ratios: ["9:16", "16:9"]
+      resolutions: [360p, 720p, 1080p, 4k]
+      native_resolution: 720p
+      upscaled_resolutions: [1080p, 4k]
+      max_reference_images: 6
+      max_characters: 2
+      max_reference_images_per_character: 3
+      reference_videos_up_to_10s: 3
+      reference_videos_over_10s: 1
+      reference_video_max_s: 3
+      extension_step_s: {min: 3, max: 10}
+      extension_total_max_s: 30
+      supports_audio_input: false
+      supports_voice_editing: false
+      stateful_edit_requires_store: true
+      output_tokens_per_second: {360p: 1931, 720p: 5792, 1080p: 8688, 4k: 17376}

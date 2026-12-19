@@ -6,7 +6,8 @@ import { History } from "./components/History";
 import { OptionsForm } from "./components/OptionsForm";
 import { ResultPanel } from "./components/ResultPanel";
 import { TracePanel } from "./components/TracePanel";
-import type { Attempt, ClipBrief, EngineCatalog, Estimate, KeyframeBrief, Mode, Options } from "./types";
+import { EngineMap } from "./engine-map/EngineMap";
+import type { Attempt, ClipBrief, EngineCatalog, Estimate, KeyframeBrief, Mode, Options, RunMode } from "./types";
 
 export default function App() {
   const [options, setOptions] = useState<Options | null>(null);
@@ -21,6 +22,7 @@ export default function App() {
   const [error, setError] = useState<string | null>(null);
   const [engineOpen, setEngineOpen] = useState(false);
   const [traceRevision, setTraceRevision] = useState(0);
+  const [view, setView] = useState<"console" | "map">("console");
 
   const refreshHistory = useCallback(async () => setHistory(await api.history()), []);
   const refreshAttempt = useCallback(async () => {
@@ -68,12 +70,12 @@ export default function App() {
       setBusy(null);
     }
   };
-  const generate = async () => {
+  const generate = async (run: RunMode = "produce") => {
     if (!currentBrief || !estimate) return;
     setBusy("generate");
     setError(null);
     try {
-      const started = await api.generate(mode, currentBrief, estimate.estimated_usd);
+      const started = await api.generate(mode, currentBrief, estimate.estimated_usd, run);
       setAttempt({
         id: started.attempt_id,
         kind: mode,
@@ -81,6 +83,7 @@ export default function App() {
         created_at: new Date().toISOString(),
         request: estimate.request,
         background: mode === "clip" ? (currentBrief as ClipBrief).background : false,
+        simulated: run === "plan",
         status: "submitting",
         provider_job_id: null,
         estimated_usd: estimate.estimated_usd,
@@ -133,11 +136,15 @@ export default function App() {
       <header className="app-header">
         <div className="brand"><span className="brand-mark">A</span><div><strong>Adrenaline</strong><small>Engine Console</small></div></div>
         <div className="segmented mode-tabs">
-          <button className={mode === "keyframe" ? "active" : ""} onClick={() => selectMode("keyframe")}>Keyframe</button>
-          <button className={mode === "clip" ? "active" : ""} onClick={() => selectMode("clip")}>Clip</button>
+          <button className={view === "console" && mode === "keyframe" ? "active" : ""} onClick={() => { setView("console"); selectMode("keyframe"); }}>Keyframe</button>
+          <button className={view === "console" && mode === "clip" ? "active" : ""} onClick={() => { setView("console"); selectMode("clip"); }}>Clip</button>
+          <button className={view === "map" ? "active" : ""} onClick={() => setView("map")}>Engine map</button>
         </div>
-        <button className="engine-button" type="button" onClick={() => setEngineOpen(true)}>Engine <span>⌁</span></button>
+        <button className="engine-button" type="button" onClick={() => setEngineOpen(true)}>Models <span>⌁</span></button>
       </header>
+
+      {view === "map" && <EngineMap load={api.graph} />}
+      {view === "console" && <>
 
       <main className="workspace">
         <section className="control-column panel">
@@ -162,6 +169,7 @@ export default function App() {
             error={error}
             onEstimate={() => void estimateRun()}
             onGenerate={() => void generate()}
+            onPlan={() => void generate("plan")}
           />
         </section>
 
@@ -176,6 +184,7 @@ export default function App() {
       </main>
 
       <History attempts={history} selected={attempt?.id ?? null} onSelect={(selected) => { setAttempt(selected); setError(null); }} />
+      </>}
       <EnginePanel open={engineOpen} catalog={catalog} onClose={() => setEngineOpen(false)} />
     </div>
   );

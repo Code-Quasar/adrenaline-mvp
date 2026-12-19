@@ -7,9 +7,10 @@ interface Props {
   error: string | null;
   onEstimate: () => void;
   onGenerate: () => void;
+  onPlan: () => void;
 }
 
-export function EstimatePanel({ estimate, busy, disabled, error, onEstimate, onGenerate }: Props) {
+export function EstimatePanel({ estimate, busy, disabled, error, onEstimate, onGenerate, onPlan }: Props) {
   return (
     <section className="estimate-panel">
       {estimate ? (
@@ -32,6 +33,15 @@ export function EstimatePanel({ estimate, busy, disabled, error, onEstimate, onG
         </div>
         <button className="secondary-button" type="button" disabled={disabled || busy !== null} onClick={onEstimate}>
           {busy === "estimate" ? "Estimating…" : estimate ? "Re-estimate" : "Estimate"}
+        </button>
+        <button
+          className="secondary-button"
+          type="button"
+          title="Record the exact request and price and send nothing"
+          disabled={!estimate || busy !== null}
+          onClick={onPlan}
+        >
+          Plan $0
         </button>
         <button className="primary-button" type="button" disabled={!estimate || busy !== null} onClick={onGenerate}>
           {busy === "generate" ? "Starting…" : `Generate ${estimate ? money(estimate.estimated_usd) : ""}`}

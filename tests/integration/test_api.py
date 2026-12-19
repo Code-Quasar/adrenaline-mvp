@@ -4,24 +4,25 @@ import asyncio
 from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager
 from pathlib import Path
+from typing import cast
 from uuid import uuid4
 
 import httpx
 import pytest
 
-from adrenaline.api.app import create_app
-from adrenaline.api.console import Console
-from adrenaline.assets.store import LocalMediaStore
 from adrenaline.core.settings import Settings
-from adrenaline.db.session import SessionFactory
-from adrenaline.foundation.catalog import ModelCatalog
-from adrenaline.foundation.google.interactions import JobUsage
-from adrenaline.foundation.google.nano_banana import ImageRequest, ImageResult
-from adrenaline.foundation.google.omni import JobSnapshot, OmniRequest
-from adrenaline.foundation.pricing import PricingCatalog
-from adrenaline.production.clips import ClipService
-from adrenaline.production.keyframes import KeyframeService
-from adrenaline.tenancy.service import TenancyService
+from adrenaline.make.image.capability import ImageStep
+from adrenaline.make.video.capability import VideoStep
+from adrenaline.platform.assets.capability import LocalMediaStore
+from adrenaline.platform.catalog.capability import JobUsage, ModelCatalog
+from adrenaline.platform.db.session import SessionFactory
+from adrenaline.platform.generation.capability import JobSnapshot
+from adrenaline.platform.providers.google.nano_banana import ImageRequest, ImageResult
+from adrenaline.platform.providers.google.omni import OmniRequest
+from adrenaline.platform.tenancy.service import TenancyService
+from adrenaline.studio.api.app import create_app
+from adrenaline.studio.api.console import Console
+from tests.harness import Harness
 from tests.media import ffmpeg_available, make_image
 
 pytestmark = pytest.mark.skipif(not ffmpeg_available(), reason="needs ffmpeg and ffprobe")
@@ -97,25 +98,21 @@ def _console(
     provider_available: bool = True,
 ) -> Console:
     models = ModelCatalog.load()
-    pricing = PricingCatalog.load(models)
     media = LocalMediaStore(root)
-    keyframes = (
-        KeyframeService(sessions, models, pricing, nano, media)
-        if provider_available and nano is not None
-        else None
-    )
-    clips = (
-        ClipService(sessions, models, pricing, UnusedOmni(), media) if provider_available else None
-    )
+    chain = Harness(sessions)
+    images = nano if provider_available and nano is not None else None
+    omni = UnusedOmni() if provider_available else None
     return Console(
         settings=_settings(root),
         sessions=sessions,
         models=models,
-        pricing=pricing,
+        cost=chain.cost,
+        attempts=chain.recorder,
+        runner=chain.runner,
         media=media,
         tenancy=TenancyService(sessions),
-        keyframes=keyframes,
-        clips=clips,
+        keyframes=ImageStep(models, images, media),
+        clips=VideoStep(models, omni, media),
     )
 
 
@@ -238,3 +235,70 @@ async def test_media_rejects_escaping_keys(
     async with _client(console) as client:
         response = await client.get("/api/media/%2E%2E%2Foutside.png")
         assert response.status_code == 400
+
+
+async def test_engine_graph_is_served_from_the_manifests(
+    sessions: SessionFactory, tmp_path: Path
+) -> None:
+    console = _console(sessions, tmp_path, None, provider_available=False)
+    async with _client(console) as client:
+        response = await client.get("/api/engine/graph")
+    assert response.status_code == 200
+    graph = response.json()
+    nodes = {node["id"]: node for node in graph["nodes"]}
+    assert nodes["make.image"]["cost"] == "paid"
+    assert nodes["make.image"]["area"] == "feature"
+    assert nodes["decide.environment.light_and_time"]["status"] == "working"
+    assert nodes["decide.offer"]["status"] == "planned"
+    assert nodes["decide.style.tools.from_image"]["kind"] == "tool"
+    assert nodes["decide.style.tools.from_image"]["parent"] == "decide.style"
+    assert nodes["middleware.ledger"]["area"] == "middleware"
+    assert nodes["platform.catalog"]["status"] == "working"
+    assert graph["layers"][0] == "studio"
+    assert graph["middleware"][0] == "middleware.scope"
+    assert sum(graph["counts"].values()) == sum(
+        1 for node in graph["nodes"] if node["kind"] not in ("layer", "group")
+    )
+
+
+async def test_plan_mode_runs_keyframe_to_clip_for_nothing_without_a_provider(
+    sessions: SessionFactory, tmp_path: Path
+) -> None:
+    """No credentials, no provider call, $0: exact requests and prices are recorded."""
+    console = _console(sessions, tmp_path, None, provider_available=False)
+    async with _client(console) as client:
+        refused = await client.post(
+            "/api/keyframes", json={"brief": {"prompt": "x"}, "confirmed_usd": "0"}
+        )
+        assert refused.status_code == 503  # produce mode needs a provider
+
+        brief = {"prompt": "A presenter holding the product."}
+        started = await client.post(
+            "/api/keyframes", json={"brief": brief, "confirmed_usd": "0", "mode": "plan"}
+        )
+        assert started.status_code == 202
+        keyframe = await _finished(client, started.json()["attempt_id"])
+        assert keyframe["status"] == "succeeded"
+        assert keyframe["simulated"] is True
+        assert keyframe["actual_usd"] == "0.000000"
+        assert keyframe["estimated_usd"] != "0.000000"
+        assert str(keyframe["output_key"]).endswith(".simulated.png")
+
+        clip_brief = {
+            "prompt": "She opens the box.",
+            "duration_s": 6,
+            "first_frame": keyframe["output_key"],
+        }
+        estimate = (await client.post("/api/clips/estimate", json=clip_brief)).json()
+        started = await client.post(
+            "/api/clips", json={"brief": clip_brief, "confirmed_usd": "0", "mode": "plan"}
+        )
+        clip = await _finished(client, started.json()["attempt_id"])
+        assert clip["simulated"] is True
+        assert clip["status"] == "succeeded"
+        assert clip["actual_usd"] == "0.000000"
+        assert clip["estimated_usd"] == estimate["estimated_usd"]
+        assert clip["request"] == estimate["request"]
+        request = cast(dict[str, list[dict[str, str]]], clip["request"])
+        assert request["images"][0]["role"] == "first_frame"
+        assert clip["provider_job_id"] is None
