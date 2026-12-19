@@ -15,7 +15,12 @@ from adrenaline.plan.storyboard.schemas import (
     Storyboard,
     StoryboardBrief,
 )
-from adrenaline.platform.reasoning.capability import ReasoningRuntime, ReasoningStep, read_prompt
+from adrenaline.platform.reasoning.capability import (
+    Local,
+    ReasoningRuntime,
+    ReasoningStep,
+    read_prompt,
+)
 
 # The longest clip scene: past it a shot drags, and a long generation drifts.
 CLIP_MAX_S = 8.0
@@ -33,6 +38,7 @@ class StoryboardStep(ReasoningStep[StoryboardBrief, Storyboard]):
         "art-direction/references/product-presentation.md",
         "editing-and-storytelling/references/edit-craft.md",
     )
+    local = frozenset({Local.LANGUAGE, Local.CULTURE})
 
     def prompt(self, brief: StoryboardBrief) -> str:
         return brief.model_dump_json(indent=2, exclude_none=True)

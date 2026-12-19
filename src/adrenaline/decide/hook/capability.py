@@ -3,7 +3,12 @@
 from adrenaline.decide import checks
 from adrenaline.decide.hook.schemas import Hook, HookBrief, HookKind
 from adrenaline.kernel.factory import Kernel
-from adrenaline.platform.reasoning.capability import ReasoningRuntime, ReasoningStep, read_prompt
+from adrenaline.platform.reasoning.capability import (
+    Local,
+    ReasoningRuntime,
+    ReasoningStep,
+    read_prompt,
+)
 
 
 class HookStep(ReasoningStep[HookBrief, Hook]):
@@ -11,6 +16,7 @@ class HookStep(ReasoningStep[HookBrief, Hook]):
     expected_output_tokens = 1500
     system = read_prompt(__file__, "system.md")
     skills = ("creative-strategy/references/hooks.md",)
+    local = frozenset({Local.LANGUAGE, Local.CULTURE})
 
     def prompt(self, brief: HookBrief) -> str:
         return brief.model_dump_json(indent=2)

@@ -7,7 +7,12 @@ profile. People are described in each beat's action and cast later.
 from adrenaline.decide import checks
 from adrenaline.decide.script.schemas import Beat, Purpose, Script, ScriptBrief
 from adrenaline.kernel.factory import Kernel
-from adrenaline.platform.reasoning.capability import ReasoningRuntime, ReasoningStep, read_prompt
+from adrenaline.platform.reasoning.capability import (
+    Local,
+    ReasoningRuntime,
+    ReasoningStep,
+    read_prompt,
+)
 
 # The call to action plan mode ends on, in seconds.
 EXAMPLE_CTA_S = 3.0
@@ -22,6 +27,7 @@ class ScriptStep(ReasoningStep[ScriptBrief, Script]):
         "copywriting/references/spoken-script.md",
         "copywriting/references/on-screen-text.md",
     )
+    local = frozenset({Local.LANGUAGE, Local.CULTURE})
 
     def prompt(self, brief: ScriptBrief) -> str:
         return (

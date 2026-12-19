@@ -3,7 +3,12 @@
 from adrenaline.decide.captions.schemas import Captions
 from adrenaline.decide.direction import DirectionBrief
 from adrenaline.kernel.factory import Kernel
-from adrenaline.platform.reasoning.capability import ReasoningRuntime, ReasoningStep, read_prompt
+from adrenaline.platform.reasoning.capability import (
+    Local,
+    ReasoningRuntime,
+    ReasoningStep,
+    read_prompt,
+)
 
 
 class CaptionsStep(ReasoningStep[DirectionBrief, Captions]):
@@ -11,6 +16,7 @@ class CaptionsStep(ReasoningStep[DirectionBrief, Captions]):
     expected_output_tokens = 1000
     system = read_prompt(__file__, "system.md")
     skills = ("editing-and-storytelling/references/typography-and-text.md",)
+    local = frozenset({Local.LANGUAGE})
 
     def prompt(self, brief: DirectionBrief) -> str:
         return brief.model_dump_json(indent=2, exclude_none=True)

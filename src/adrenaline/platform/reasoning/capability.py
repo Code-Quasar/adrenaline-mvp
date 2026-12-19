@@ -45,6 +45,10 @@ from adrenaline.platform.providers.errors import (
     TransientProviderError,
 )
 from adrenaline.platform.providers.openai_compat.client import PROVIDER, ChatClient
+
+# Local is re-exported: steps declare what they need of the ad's market with it.
+from adrenaline.platform.reasoning.local import Local as Local
+from adrenaline.platform.reasoning.local import local_skills
 from adrenaline.platform.skills.capability import SkillLibrary
 
 _FENCE = re.compile(r"^```(?:json)?\s*|\s*```$")
@@ -190,6 +194,8 @@ class ReasoningStep[B, T: BaseModel](Step[B, T]):
     # Expertise from the creative library, added after the instructions, in this order:
     # a skill name for its `SKILL.md`, or "skill/references/file.md" for one reference.
     skills: ClassVar[tuple[str, ...]] = ()
+    # What the step needs of the ad's market: its expertise is added after `skills`.
+    local: ClassVar[frozenset[Local]] = frozenset()
     # What a typical answer costs in output tokens, thinking included, for the quote.
     expected_output_tokens: ClassVar[int] = 4000
     max_tokens: ClassVar[int] = 16384
@@ -220,10 +226,12 @@ class ReasoningStep[B, T: BaseModel](Step[B, T]):
     def placeholder(self, call: Call) -> T | None:
         return self.example(cast(B, call.brief))
 
-    def instructions(self) -> str:
-        """The step's own instructions, then the expertise it draws on."""
+    def instructions(self, brief: B | None = None) -> str:
+        """The step's own instructions, then the expertise it draws on: its own, then
+        the market's, when the brief's market has any for what the step needs."""
         parts = [self.system.strip()]
-        parts += [self._runtime.expertise(entry) for entry in self.skills]
+        entries = (*self.skills, *(local_skills(brief, self.local) if brief is not None else ()))
+        parts += [self._runtime.expertise(entry) for entry in dict.fromkeys(entries)]
         return "\n\n".join(parts)
 
     @classmethod
@@ -237,7 +245,7 @@ class ReasoningStep[B, T: BaseModel](Step[B, T]):
         request = ReasoningRequest(
             compiler_version=self.version,
             model=model.id,
-            system=self.instructions(),
+            system=self.instructions(brief),
             prompt=self.prompt(brief).strip(),
             schema_name=answer.__name__,
             json_schema=schema,

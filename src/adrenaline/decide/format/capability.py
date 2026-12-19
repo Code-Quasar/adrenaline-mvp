@@ -2,7 +2,12 @@
 
 from adrenaline.decide.format.schemas import Format, FormatBrief, FormatKind
 from adrenaline.kernel.factory import Kernel
-from adrenaline.platform.reasoning.capability import ReasoningRuntime, ReasoningStep, read_prompt
+from adrenaline.platform.reasoning.capability import (
+    Local,
+    ReasoningRuntime,
+    ReasoningStep,
+    read_prompt,
+)
 
 # The length plan mode hands on: a common short-form length.
 EXAMPLE_SECONDS = 15
@@ -13,6 +18,7 @@ class FormatStep(ReasoningStep[FormatBrief, Format]):
     expected_output_tokens = 1500
     system = read_prompt(__file__, "system.md")
     skills = ("creative-strategy/references/formats.md",)
+    local = frozenset({Local.CULTURE})
 
     def prompt(self, brief: FormatBrief) -> str:
         return brief.model_dump_json(indent=2)

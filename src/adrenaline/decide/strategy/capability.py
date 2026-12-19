@@ -7,7 +7,12 @@ to believe come only from the product profile.
 from adrenaline.decide import checks
 from adrenaline.decide.strategy.schemas import Objective, Strategy, StrategyBrief
 from adrenaline.kernel.factory import Kernel
-from adrenaline.platform.reasoning.capability import ReasoningRuntime, ReasoningStep, read_prompt
+from adrenaline.platform.reasoning.capability import (
+    Local,
+    ReasoningRuntime,
+    ReasoningStep,
+    read_prompt,
+)
 from adrenaline.understand.audience.schemas import Awareness
 
 
@@ -16,6 +21,7 @@ class StrategyStep(ReasoningStep[StrategyBrief, Strategy]):
     expected_output_tokens = 3000
     system = read_prompt(__file__, "system.md")
     skills = ("creative-strategy", "creative-strategy/references/angles-and-awareness.md")
+    local = frozenset({Local.CULTURE})
 
     def prompt(self, brief: StrategyBrief) -> str:
         return "What Understand found:\n" + brief.understanding.model_dump_json(indent=2)

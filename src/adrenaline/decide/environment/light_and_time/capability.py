@@ -3,7 +3,12 @@
 from adrenaline.decide.direction import SettingBrief
 from adrenaline.decide.environment.light_and_time.schemas import LightAndTime
 from adrenaline.kernel.factory import Kernel
-from adrenaline.platform.reasoning.capability import ReasoningRuntime, ReasoningStep, read_prompt
+from adrenaline.platform.reasoning.capability import (
+    Local,
+    ReasoningRuntime,
+    ReasoningStep,
+    read_prompt,
+)
 
 
 class LightAndTimeStep(ReasoningStep[SettingBrief, LightAndTime]):
@@ -11,6 +16,7 @@ class LightAndTimeStep(ReasoningStep[SettingBrief, LightAndTime]):
     expected_output_tokens = 1000
     system = read_prompt(__file__, "system.md")
     skills = ("art-direction/references/cinematography.md",)
+    local = frozenset({Local.CULTURE})
 
     def prompt(self, brief: SettingBrief) -> str:
         return brief.model_dump_json(indent=2, exclude_none=True)

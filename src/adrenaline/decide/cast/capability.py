@@ -3,7 +3,12 @@
 from adrenaline.decide.cast.schemas import Cast
 from adrenaline.decide.direction import DirectionBrief
 from adrenaline.kernel.factory import Kernel
-from adrenaline.platform.reasoning.capability import ReasoningRuntime, ReasoningStep, read_prompt
+from adrenaline.platform.reasoning.capability import (
+    Local,
+    ReasoningRuntime,
+    ReasoningStep,
+    read_prompt,
+)
 
 
 class CastStep(ReasoningStep[DirectionBrief, Cast]):
@@ -11,6 +16,7 @@ class CastStep(ReasoningStep[DirectionBrief, Cast]):
     expected_output_tokens = 2500
     system = read_prompt(__file__, "system.md")
     skills = ("art-direction/references/casting-and-performance.md",)
+    local = frozenset({Local.CULTURE})
 
     def prompt(self, brief: DirectionBrief) -> str:
         return brief.model_dump_json(indent=2, exclude_none=True)

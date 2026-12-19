@@ -6,7 +6,12 @@ the same person appears in every scene.
 
 from adrenaline.kernel.factory import Kernel
 from adrenaline.plan.continuity.schemas import Continuity, ContinuityBrief, Identity
-from adrenaline.platform.reasoning.capability import ReasoningRuntime, ReasoningStep, read_prompt
+from adrenaline.platform.reasoning.capability import (
+    Local,
+    ReasoningRuntime,
+    ReasoningStep,
+    read_prompt,
+)
 
 
 class ContinuityStep(ReasoningStep[ContinuityBrief, Continuity]):
@@ -14,6 +19,7 @@ class ContinuityStep(ReasoningStep[ContinuityBrief, Continuity]):
     expected_output_tokens = 2000
     system = read_prompt(__file__, "system.md")
     skills = ("art-direction/references/casting-and-performance.md",)
+    local = frozenset({Local.CULTURE})
 
     def prompt(self, brief: ContinuityBrief) -> str:
         return brief.model_dump_json(indent=2, exclude_none=True)
