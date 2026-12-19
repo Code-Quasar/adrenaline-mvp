@@ -6,9 +6,9 @@ from pydantic import ValidationError
 from adrenaline.core.actor import Role
 from adrenaline.core.errors import AccessDeniedError, ConflictError, NotFoundError
 from adrenaline.core.ids import BrandId, UserId
-from adrenaline.db.session import SessionFactory
-from adrenaline.tenancy.records import BrandDraft
-from adrenaline.tenancy.service import TenancyService
+from adrenaline.platform.db.session import SessionFactory
+from adrenaline.platform.tenancy.records import BrandDraft
+from adrenaline.platform.tenancy.service import TenancyService
 
 DARIJA_BRAND = BrandDraft(name="Blendi", market="TN", language="aeb", currency="TND")
 

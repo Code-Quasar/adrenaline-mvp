@@ -1,0 +1,27 @@
+"""The Engine Console, built from the engine's capabilities and its middleware chain."""
+
+from adrenaline.kernel.factory import Engine
+from adrenaline.make.image.capability import ImageStep
+from adrenaline.make.video.capability import VideoStep
+from adrenaline.middleware.cost.capability import CostMiddleware
+from adrenaline.middleware.ledger.capability import Ledger
+from adrenaline.platform.assets.capability import LocalMediaStore
+from adrenaline.platform.catalog.capability import ModelCatalog
+from adrenaline.platform.db.capability import Database
+from adrenaline.platform.tenancy.service import TenancyService
+from adrenaline.studio.api.console import Console
+
+
+def build(engine: Engine) -> Console:
+    return Console(
+        settings=engine.settings,
+        sessions=engine.get("platform.db", Database).sessions,
+        models=engine.get("platform.catalog", ModelCatalog),
+        cost=engine.get("middleware.cost", CostMiddleware),
+        attempts=engine.get("middleware.ledger", Ledger).recorder,
+        runner=engine.runner,
+        media=engine.get("platform.assets", LocalMediaStore),
+        tenancy=engine.get("platform.tenancy", TenancyService),
+        keyframes=engine.get("make.image", ImageStep),
+        clips=engine.get("make.video", VideoStep),
+    )

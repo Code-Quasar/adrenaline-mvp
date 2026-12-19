@@ -6,8 +6,10 @@ import type {
   KeyframeBrief,
   Mode,
   Options,
+  RunMode,
   Upload,
 } from "./types";
+import type { EngineGraph } from "./engine-map/types";
 
 async function request<T>(url: string, init?: RequestInit): Promise<T> {
   const response = await fetch(url, init);
@@ -50,14 +52,15 @@ const json = (body: unknown): RequestInit => ({
 export const api = {
   options: () => request<Options>("/api/options"),
   engine: () => request<EngineCatalog>("/api/engine"),
+  graph: () => request<EngineGraph>("/api/engine/graph"),
   history: () => request<Attempt[]>("/api/attempts"),
   attempt: (id: string) => request<Attempt>(`/api/attempts/${id}`),
   estimate: (mode: Mode, brief: KeyframeBrief | ClipBrief) =>
     request<Estimate>(`/api/${mode === "keyframe" ? "keyframes" : "clips"}/estimate`, json(brief)),
-  generate: (mode: Mode, brief: KeyframeBrief | ClipBrief, confirmed: string) =>
+  generate: (mode: Mode, brief: KeyframeBrief | ClipBrief, confirmed: string, run: RunMode = "produce") =>
     request<{ attempt_id: string }>(
       `/api/${mode === "keyframe" ? "keyframes" : "clips"}`,
-      json({ brief, confirmed_usd: confirmed }),
+      json({ brief, confirmed_usd: confirmed, mode: run }),
     ),
   resume: (id: string) => request<Attempt>(`/api/attempts/${id}/resume`, { method: "POST" }),
   upload: async (file: File): Promise<Upload> => {

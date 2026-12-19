@@ -1,0 +1,231 @@
+"""The reasoning runtime: LLM calls as engine work, like the image and video models.
+
+Each feature that thinks (a product profile, a hook, a script, a storyboard) is
+its own `ReasoningStep`: its own prompt, schema and version. It is a kernel
+`Step`, so the kernel runs it through the middleware chain like a clip: quoted from the
+catalog price, simulated in plan mode, recorded in the ledger with its exact
+request, its answer saved as a JSON file, its cost from the tokens billed.
+
+`Reasoner` is the provider port. `ChatReasoner` runs on any OpenAI-compatible
+endpoint; a Gemini reasoner will implement the same port.
+"""
+
+import json
+import re
+from abc import ABC, abstractmethod
+from dataclasses import dataclass
+from decimal import Decimal
+from pathlib import Path
+from typing import Any, ClassVar
+
+from pydantic import BaseModel, ValidationError
+
+from adrenaline.core.errors import ConflictError
+from adrenaline.kernel.contract import FrozenRequest
+from adrenaline.kernel.factory import Engine
+from adrenaline.kernel.pipeline import Call, Outcome, OutcomeStatus
+from adrenaline.kernel.step import Step
+from adrenaline.platform.assets.capability import LocalMediaStore, MediaStore
+from adrenaline.platform.catalog.capability import (
+    BillingUnit,
+    Capability,
+    JobUsage,
+    ModelCatalog,
+    ModelSpec,
+    Quote,
+)
+from adrenaline.platform.providers.errors import ProviderError
+from adrenaline.platform.providers.openai_compat.client import PROVIDER, ChatClient
+
+_FENCE = re.compile(r"^```(?:json)?\s*|\s*```$")
+_THINK = re.compile(r"<think>.*?</think>", re.DOTALL)
+# A rough tokens-per-character for quoting a prompt before it is sent.
+CHARS_PER_TOKEN = 3.5
+
+
+class MalformedAnswerError(ProviderError):
+    """The model answered twice with something that does not fit the schema."""
+
+
+class ReasoningRequest(FrozenRequest):
+    """One reasoning call, exactly as sent and recorded."""
+
+    compiler_version: str  # the step and its prompt version, like 'understand.product/1'
+    model: str  # catalog id
+    system: str
+    prompt: str
+    schema_name: str
+    json_schema: dict[str, Any]
+    max_tokens: int
+
+
+@dataclass(frozen=True, slots=True)
+class Reasoned[T: BaseModel]:
+    value: T
+    model: str
+    input_tokens: int
+    output_tokens: int
+    cost_usd: Decimal | None  # what the endpoint says it charged, when it says
+    attempts: int
+
+
+class Reasoner(ABC):
+    @abstractmethod
+    async def answer[T: BaseModel](
+        self, request: ReasoningRequest, model: ModelSpec, schema: type[T]
+    ) -> Reasoned[T]: ...
+
+
+class ChatReasoner(Reasoner):
+    def __init__(self, client: ChatClient) -> None:
+        self._client = client
+
+    async def answer[T: BaseModel](
+        self, request: ReasoningRequest, model: ModelSpec, schema: type[T]
+    ) -> Reasoned[T]:
+        messages = [
+            {"role": "system", "content": with_schema(request.system, request.json_schema)},
+            {"role": "user", "content": request.prompt},
+        ]
+        input_tokens = output_tokens = 0
+        cost: Decimal | None = None
+        for attempt in (1, 2):
+            reply = await self._client.complete(
+                messages, model=model.endpoint_name, json=True, max_tokens=request.max_tokens
+            )
+            input_tokens += reply.usage.input_tokens
+            output_tokens += reply.usage.output_tokens
+            if reply.usage.cost_usd is not None:
+                cost = (cost or Decimal(0)) + reply.usage.cost_usd
+            try:
+                value = schema.model_validate_json(json_text(reply.content))
+            except ValidationError as error:
+                if attempt == 2:
+                    raise MalformedAnswerError(
+                        f"{schema.__name__} not filled after 2 answers: {error}", provider=PROVIDER
+                    ) from error
+                # Ask once more, showing the model what was wrong.
+                messages += [
+                    {"role": "assistant", "content": reply.content},
+                    {
+                        "role": "user",
+                        "content": "That JSON does not fit the schema:\n"
+                        f"{error}\nAnswer again with only the corrected JSON object.",
+                    },
+                ]
+                continue
+            return Reasoned(value, model.id, input_tokens, output_tokens, cost, attempt)
+        raise AssertionError("unreachable")
+
+
+@dataclass(frozen=True, slots=True)
+class ReasoningRuntime:
+    """What every reasoning step runs on, built once by the engine."""
+
+    models: ModelCatalog
+    reasoner: Reasoner | None  # None: steps are quoted and simulated, never sent
+    media: MediaStore
+    model_id: str
+
+
+def read_prompt(module_file: str, name: str) -> str:
+    """A step's prompt, kept as a file in the `prompts/` folder beside its code."""
+    return (Path(module_file).parent / "prompts" / name).read_text(encoding="utf-8").strip()
+
+
+class ReasoningStep[B, T: BaseModel](Step[B, T]):
+    """A step whose work is one LLM answer: instructions and a brief in, a checked `T` out.
+
+    A feature names its version and instructions and turns its brief into a
+    prompt; its answer schema is its result type. Pricing, simulation,
+    recording and saving the answer are the same for every reasoning step.
+    """
+
+    system: ClassVar[str]
+    # What a typical answer costs in output tokens, thinking included, for the quote.
+    expected_output_tokens: ClassVar[int] = 4000
+    max_tokens: ClassVar[int] = 16384
+
+    def __init__(self, runtime: ReasoningRuntime) -> None:
+        self._runtime = runtime
+        self.live = runtime.reasoner is not None
+
+    @abstractmethod
+    def prompt(self, brief: B) -> str: ...
+
+    @classmethod
+    def answer_schema(cls) -> type[T]:
+        return cls.result_type()
+
+    def quote(self, brief: B) -> Quote[ReasoningRequest]:
+        model = self._runtime.models.get(self._runtime.model_id)
+        answer = self.answer_schema()
+        schema = answer.model_json_schema()
+        request = ReasoningRequest(
+            compiler_version=self.version,
+            model=model.id,
+            system=self.system.strip(),
+            prompt=self.prompt(brief).strip(),
+            schema_name=answer.__name__,
+            json_schema=schema,
+            max_tokens=self.max_tokens,
+        )
+        sent = len(with_schema(request.system, schema)) + len(request.prompt)
+        units = {
+            BillingUnit.INPUT_TOKENS: round(sent / CHARS_PER_TOKEN),
+            BillingUnit.OUTPUT_TOKENS: self.expected_output_tokens,
+        }
+        return Quote(model, request, units)
+
+    async def perform(self, call: Call) -> Outcome:
+        reasoner = self._runtime.reasoner
+        if reasoner is None:
+            raise ConflictError("no reasoning model is configured; run it in plan mode")
+        request = ReasoningRequest.model_validate(call.request)
+        model = self._runtime.models.get(request.model)
+        answer = await reasoner.answer(request, model, self.answer_schema())
+        stored = await self._runtime.media.put_bytes(
+            self.output_key(call, ".json"), answer.value.model_dump_json(indent=2).encode()
+        )
+        usage = JobUsage(
+            input_tokens=answer.input_tokens,
+            output_tokens_by_modality={"text": answer.output_tokens},
+            total_output_tokens=answer.output_tokens,
+        )
+        facts = {
+            "schema": request.schema_name,
+            "answers": answer.attempts,
+            "reported_cost_usd": str(answer.cost_usd) if answer.cost_usd is not None else None,
+        }
+        return Outcome(
+            OutcomeStatus.SUCCEEDED, stored=stored, probe=facts, usage=usage, value=answer.value
+        )
+
+
+def with_schema(system: str, schema: dict[str, Any]) -> str:
+    return (
+        f"{system.strip()}\n\nAnswer with one JSON object, and nothing else, that matches this "
+        f"JSON schema:\n{json.dumps(schema, indent=1)}"
+    )
+
+
+def json_text(content: str) -> str:
+    """The JSON object in an answer, without thinking tags or code fences around it."""
+    text = _FENCE.sub("", _THINK.sub("", content).strip()).strip()
+    start, end = text.find("{"), text.rfind("}")
+    return text[start : end + 1] if start != -1 and end > start else text
+
+
+def build(engine: Engine) -> ReasoningRuntime:
+    """Always built: without an endpoint, steps can still be quoted and simulated."""
+    client = engine.optional("platform.providers.openai_compat", ChatClient)
+    models = engine.get("platform.catalog", ModelCatalog)
+    model = models.get(engine.settings.llm_model)
+    if Capability.REASONING not in model.capabilities:
+        raise ValueError(f"llm_model {model.id} is not a reasoning model")
+    return ReasoningRuntime(
+        models=models,
+        reasoner=ChatReasoner(client) if client is not None else None,
+        media=engine.get("platform.assets", LocalMediaStore),
+        model_id=engine.settings.llm_model,
+    )

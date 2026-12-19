@@ -107,15 +107,46 @@ its Cloud Billing account (not AI Studio). To try generation by hand you need:
 Each run costs money:
 
 ```bash
-uv run python -m adrenaline.lab image "PROMPT" --size 1K                  # keyframe, ~$0.03
-uv run python -m adrenaline.lab omni "PROMPT" --first-frame KEYFRAME.png  # 6 s 720p, ~$0.42
+uv run python -m adrenaline.studio.lab image "PROMPT" --size 1K                  # keyframe, ~$0.03
+uv run python -m adrenaline.studio.lab omni "PROMPT" --first-frame KEYFRAME.png  # 6 s 720p, ~$0.42
 ```
+
+Add `--plan` to either command to run it for $0: the exact request and price
+are recorded as a simulated attempt and nothing is sent, so no credentials are
+needed. A planned keyframe leaves a placeholder frame of the right shape that a
+planned clip can use as its first frame.
 
 Each command prints its estimate and asks before sending anything. `--image`
 adds reference images, and `--help` lists the other options. Every attempt is
 recorded in `generation_attempts`, and its output is saved under
 `ADRENALINE_MEDIA_ROOT`. If a clip run is interrupted, continue it with
-`python -m adrenaline.lab resume ATTEMPT_ID`.
+`python -m adrenaline.studio.lab resume ATTEMPT_ID`.
+
+### Reasoning model
+
+Understand, Decide, Plan and Evaluate think with an LLM, one call per feature:
+each feature is a `ReasoningStep` (`platform/reasoning/`) with its own prompt
+and version; its answer schema is its result type. Every engine feature is a
+`Step[Brief, Result]` (`kernel/step.py`) of one kind: `ReasoningStep` for an
+LLM answer, `MediaStep` and `JobStep` (`platform/generation/`) for a model
+that makes an image or a clip and returns it as `Rendered`. Every caller runs
+a step through `engine.runner` (`kernel/runner.py`), which takes the step's
+node from its folder and its cost class from that node's manifest. A step is
+engine work like a clip: the kernel runs it
+through the middleware, so it is quoted from the catalog price, simulated in
+plan mode (run live in preview and produce), recorded in `generation_attempts`
+with its exact request, and its answer is saved as JSON beside the media.
+
+`ADRENALINE_LLM_MODEL` names the catalog model (default
+`featherless/deepseek-v4-pro`, the interim model until Gemini reasoning is
+wired). It runs live when `ADRENALINE_LLM_BASE_URL` and `ADRENALINE_LLM_API_KEY`
+are set in your `.env` (see `.env.example`); without them, steps run only in
+plan mode.
+
+```bash
+uv run python -m adrenaline.studio.lab product --file page.txt          # a product profile, ~$0.015
+uv run python -m adrenaline.studio.lab product --file page.txt --plan   # the request and price, $0
+```
 
 ### Engine Console
 
@@ -124,15 +155,68 @@ local browser UI, with estimates, explicit spend confirmation, live traces,
 results and run history. Start its two local-only servers in separate terminals:
 
 ```bash
-uv run python -m adrenaline.api       # http://127.0.0.1:8000
+uv run python -m adrenaline.studio.api       # http://127.0.0.1:8000
 cd web && npm install && npm run dev  # http://127.0.0.1:5173
 ```
 
-Run `uv run alembic upgrade head` first. Catalogs, history and estimates work
-without Google credentials; Generate returns a clear unavailable response until
-the GCP project and bucket are configured. The backend recomputes every estimate
+Run `uv run alembic upgrade head` first. Catalogs, history, estimates and
+**Plan $0** runs work without Google credentials; Generate returns a clear
+unavailable response until the GCP project and bucket are configured. The
+**Engine map** tab draws the whole engine from its manifests. The backend recomputes every estimate
 before submission, rejects stale confirmations, and enforces
 `ADRENALINE_CONSOLE_MAX_USD` (default `$2.00`).
+
+### Engine layers
+
+`src/adrenaline/` has one folder per top-level area, each with a `manifest.py`
+that says which area it belongs to:
+
+- **Features** (`understand`, `decide`, `plan`, `make`, `evaluate`): what shapes
+  the ad. Only these are drawn as the tree on the Engine map. A feature's tools
+  live in `<feature>/tools/<tool>/` and turn a source (an image, a reference ad,
+  a library query) into one of its settings.
+- **Middleware** (`middleware/`): scope, settings, mode, cost, approval, policy,
+  ledger and quality. The kernel runs them as a chain, by `order`, around every
+  feature call whose cost class they apply to (`kernel/pipeline.py`). A feature
+  never imports them: it only quotes, sends, simulates and resumes its work.
+- **Platform** (`platform/`): database, media store, model catalog, provider
+  clients, tenancy, skills. **App** (`studio/`): the console API, the lab and
+  the workspace UI.
+
+Each branch hands the next one a typed result, defined in its `handoff.py`
+and named in its manifest's `hands_on`: Understand → `Understanding`, Decide →
+`Decision` (one `CreativeBrief` per variant), Plan → `ProductionPlan`, Make →
+`Production`, Evaluate → `Review`. Each section of those types belongs to the
+feature that produces it, in that feature's `schemas.py`, even while the
+feature is still planned. Every brief section is a `SettingValue`
+(`kernel/choices.py`): its value, who chose it (engine, merchant, a reference
+or a library) and whether it is locked; a locked value is never replaced.
+
+Every folder below holds one node at any depth. A node with a `capability.py`
+is working; one without it is planned. `core/` and `kernel/` are shared and sit
+outside the graph. Create nodes with the scaffold, never by hand:
+
+```bash
+uv run python -m adrenaline.kernel new decide.environment.weather --title Weather --summary "..." --cost reasoning --setting "Weather=Clear, overcast, rain or snow."
+uv run python -m adrenaline.kernel new decide.style.tools.from_moodboard --cost reasoning --summary "..."   # a tool of a feature
+uv run python -m adrenaline.kernel new middleware.audit --order 75 --summary "..."   # a step of the chain
+uv run python -m adrenaline.kernel new review --rank 6 --area feature --title Review --summary "..."   # a new branch
+uv run python -m adrenaline.kernel implement decide.environment.weather --kind reasoning   # the step, its brief, prompts/system.md and a test
+uv run python -m adrenaline.kernel sync    # depends_on from the imports, consumes/produces from each step's types, then refresh docs/engine-graph.json
+uv run python -m adrenaline.kernel graph   # the engine as a tree; check runs every rule
+```
+
+A feature is a step, so `implement` asks for its kind: `reasoning` (an LLM
+answer), `media` (a model makes one file), `job` (a model runs a long job) or
+`compute` (local code). The step's brief and result go in `schemas.py`, beside
+any section types already designed there. What a step consumes and produces is
+read from those types: its result, and the sections its brief holds (or the
+brief itself). The map shows it, and `check` fails when a manifest disagrees.
+
+Imports go from app to features and middleware, and from both to platform.
+Features never import middleware, and the platform imports neither.
+`tests/unit/kernel/test_rules.py` checks every manifest against the source and
+that `docs/engine-graph.json` is current.
 
 ## Personal, never committed
 

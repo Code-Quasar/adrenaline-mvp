@@ -1,0 +1,1650 @@
+{
+  "version": 2,
+  "layers": [
+    "studio",
+    "understand",
+    "decide",
+    "plan",
+    "make",
+    "evaluate",
+    "middleware",
+    "platform"
+  ],
+  "middleware": [
+    "middleware.scope",
+    "middleware.settings",
+    "middleware.mode",
+    "middleware.cost",
+    "middleware.approval",
+    "middleware.policy",
+    "middleware.ledger",
+    "middleware.quality"
+  ],
+  "nodes": [
+    {
+      "id": "studio",
+      "kind": "layer",
+      "title": "Studio",
+      "summary": "Entry points that drive the engine: the Engine Console API, the lab command line and the workspace UI. Wiring and presentation only.",
+      "layer": "studio",
+      "area": "app",
+      "parent": null,
+      "status": "partial",
+      "rank": 1,
+      "hands_on": null
+    },
+    {
+      "id": "studio.api",
+      "kind": "capability",
+      "title": "Engine Console API",
+      "summary": "Local HTTP API and live trace stream for the Engine Console: estimate, confirm, run and inspect attempts.",
+      "layer": "studio",
+      "area": "app",
+      "parent": "studio",
+      "status": "working",
+      "cost": "free",
+      "depends_on": [
+        "make",
+        "make.image",
+        "make.video",
+        "middleware.approval",
+        "middleware.cost",
+        "middleware.ledger",
+        "platform.assets",
+        "platform.catalog",
+        "platform.db",
+        "platform.tenancy"
+      ],
+      "consumes": [],
+      "produces": [],
+      "settings": [],
+      "partial": null
+    },
+    {
+      "id": "studio.lab",
+      "kind": "capability",
+      "title": "Lab command line",
+      "summary": "Developer command line for one keyframe or clip by hand, with the same estimate, confirmation and ledger.",
+      "layer": "studio",
+      "area": "app",
+      "parent": "studio",
+      "status": "working",
+      "cost": "free",
+      "depends_on": [
+        "make",
+        "make.image",
+        "make.video",
+        "middleware.cost",
+        "middleware.ledger",
+        "platform.db",
+        "platform.tenancy",
+        "understand.product"
+      ],
+      "consumes": [],
+      "produces": [],
+      "settings": [],
+      "partial": null
+    },
+    {
+      "id": "studio.workspace",
+      "kind": "capability",
+      "title": "Workspace UI",
+      "summary": "The merchant's screen: start from an intent, see the project, edit any scene, chat, approve spending.",
+      "layer": "studio",
+      "area": "app",
+      "parent": "studio",
+      "status": "planned",
+      "cost": "free",
+      "depends_on": [],
+      "consumes": [],
+      "produces": [],
+      "settings": [],
+      "partial": null
+    },
+    {
+      "id": "understand",
+      "kind": "layer",
+      "title": "Understand",
+      "summary": "What the engine knows before it decides: the product, the brand, the market, the audience, references, the merchant's own assets, past results and memory.",
+      "layer": "understand",
+      "area": "feature",
+      "parent": null,
+      "status": "partial",
+      "rank": 2,
+      "hands_on": "Understanding"
+    },
+    {
+      "id": "understand.audience",
+      "kind": "capability",
+      "title": "Audience",
+      "summary": "Who buys: segments, pains, objections, desires and the words they use.",
+      "layer": "understand",
+      "area": "feature",
+      "parent": "understand",
+      "status": "planned",
+      "cost": "reasoning",
+      "depends_on": [],
+      "consumes": [],
+      "produces": [],
+      "settings": [],
+      "partial": null
+    },
+    {
+      "id": "understand.brand",
+      "kind": "capability",
+      "title": "Brand",
+      "summary": "The brand kit: logo, colours, fonts, tone of voice and placement rules.",
+      "layer": "understand",
+      "area": "feature",
+      "parent": "understand",
+      "status": "planned",
+      "cost": "free",
+      "depends_on": [],
+      "consumes": [],
+      "produces": [],
+      "settings": [],
+      "partial": null
+    },
+    {
+      "id": "understand.market",
+      "kind": "capability",
+      "title": "Market and language",
+      "summary": "Where the ad runs: country, language mix, culture, seasonality and platform norms.",
+      "layer": "understand",
+      "area": "feature",
+      "parent": "understand",
+      "status": "planned",
+      "cost": "reasoning",
+      "depends_on": [],
+      "consumes": [],
+      "produces": [],
+      "settings": [],
+      "partial": null
+    },
+    {
+      "id": "understand.memory",
+      "kind": "capability",
+      "title": "Memory",
+      "summary": "What the merchant kept, rejected, locked and liked across projects, so every new ad starts from it.",
+      "layer": "understand",
+      "area": "feature",
+      "parent": "understand",
+      "status": "planned",
+      "cost": "free",
+      "depends_on": [],
+      "consumes": [],
+      "produces": [],
+      "settings": [],
+      "partial": null
+    },
+    {
+      "id": "understand.merchant_assets",
+      "kind": "capability",
+      "title": "Merchant assets",
+      "summary": "The merchant's own photos and footage, understood once: what is in them, their quality and usable shots.",
+      "layer": "understand",
+      "area": "feature",
+      "parent": "understand",
+      "status": "planned",
+      "cost": "reasoning",
+      "depends_on": [],
+      "consumes": [],
+      "produces": [],
+      "settings": [],
+      "partial": null
+    },
+    {
+      "id": "understand.performance",
+      "kind": "capability",
+      "title": "Performance",
+      "summary": "Results from ad platforms once ads run: hook rate, click rate, cost per sale, by variation.",
+      "layer": "understand",
+      "area": "feature",
+      "parent": "understand",
+      "status": "planned",
+      "cost": "free",
+      "depends_on": [],
+      "consumes": [],
+      "produces": [],
+      "settings": [],
+      "partial": null
+    },
+    {
+      "id": "understand.product",
+      "kind": "capability",
+      "title": "Product",
+      "summary": "What is sold: features, benefits, price, proof points, objections and the product's look, grounded in the merchant's material; gaps are listed, never invented.",
+      "layer": "understand",
+      "area": "feature",
+      "parent": "understand",
+      "status": "partial",
+      "cost": "reasoning",
+      "depends_on": [
+        "platform.reasoning"
+      ],
+      "consumes": [
+        "ProductSource"
+      ],
+      "produces": [
+        "ProductProfile"
+      ],
+      "settings": [],
+      "partial": "reads text only; fetching the page and reading the photos come next"
+    },
+    {
+      "id": "understand.references",
+      "kind": "capability",
+      "title": "Competitors and references",
+      "summary": "Competitor ads and saved winning ads, analysed into patterns: hooks, formats and claims that work in this niche.",
+      "layer": "understand",
+      "area": "feature",
+      "parent": "understand",
+      "status": "planned",
+      "cost": "reasoning",
+      "depends_on": [],
+      "consumes": [],
+      "produces": [],
+      "settings": [],
+      "partial": null
+    },
+    {
+      "id": "decide",
+      "kind": "layer",
+      "title": "Decide",
+      "summary": "The creative decisions that shape the ad: strategy, hook, offer, script, cast, voice, environment, style, edit and output.",
+      "layer": "decide",
+      "area": "feature",
+      "parent": null,
+      "status": "planned",
+      "rank": 3,
+      "hands_on": "Decision"
+    },
+    {
+      "id": "decide.captions",
+      "kind": "capability",
+      "title": "Text and captions",
+      "summary": "On-screen text: captions, typography, motion and right-to-left scripts.",
+      "layer": "decide",
+      "area": "feature",
+      "parent": "decide",
+      "status": "planned",
+      "cost": "reasoning",
+      "depends_on": [],
+      "consumes": [],
+      "produces": [],
+      "settings": [],
+      "partial": null
+    },
+    {
+      "id": "decide.cast",
+      "kind": "capability",
+      "title": "Cast",
+      "summary": "Who appears: presenter, models or hands only, and how they look, from consented references.",
+      "layer": "decide",
+      "area": "feature",
+      "parent": "decide",
+      "status": "planned",
+      "cost": "reasoning",
+      "depends_on": [],
+      "consumes": [],
+      "produces": [],
+      "settings": [],
+      "partial": null
+    },
+    {
+      "id": "decide.cast.tools.from_photo",
+      "kind": "tool",
+      "title": "Cast from a photo",
+      "summary": "Turns a consented photo of a person into an identity keyframe, with its consent record.",
+      "layer": "decide",
+      "area": "feature",
+      "parent": "decide.cast",
+      "status": "planned",
+      "sources": [
+        "image"
+      ],
+      "fills": "cast",
+      "cost": "reasoning",
+      "depends_on": [],
+      "consumes": [],
+      "produces": [],
+      "settings": [],
+      "partial": null
+    },
+    {
+      "id": "decide.edit",
+      "kind": "capability",
+      "title": "Edit and sound",
+      "summary": "Pacing, cuts, transitions, music mood and sound design.",
+      "layer": "decide",
+      "area": "feature",
+      "parent": "decide",
+      "status": "planned",
+      "cost": "reasoning",
+      "depends_on": [],
+      "consumes": [],
+      "produces": [],
+      "settings": [],
+      "partial": null
+    },
+    {
+      "id": "decide.environment",
+      "kind": "group",
+      "title": "Environment",
+      "summary": "Where and when the ad happens: location, set and props, light and time.",
+      "layer": "decide",
+      "area": "feature",
+      "parent": "decide",
+      "status": "planned"
+    },
+    {
+      "id": "decide.environment.light_and_time",
+      "kind": "capability",
+      "title": "Light and time",
+      "summary": "Time of day, season and the light it brings: golden hour, studio, night.",
+      "layer": "decide",
+      "area": "feature",
+      "parent": "decide.environment",
+      "status": "planned",
+      "cost": "reasoning",
+      "depends_on": [],
+      "consumes": [],
+      "produces": [],
+      "settings": [],
+      "partial": null
+    },
+    {
+      "id": "decide.environment.location",
+      "kind": "capability",
+      "title": "Location",
+      "summary": "Where scenes happen: home, street, studio or store, true to the market.",
+      "layer": "decide",
+      "area": "feature",
+      "parent": "decide.environment",
+      "status": "planned",
+      "cost": "reasoning",
+      "depends_on": [],
+      "consumes": [],
+      "produces": [],
+      "settings": [],
+      "partial": null
+    },
+    {
+      "id": "decide.environment.set_and_props",
+      "kind": "capability",
+      "title": "Set and props",
+      "summary": "What is in the frame around the product: surfaces, props and dressing.",
+      "layer": "decide",
+      "area": "feature",
+      "parent": "decide.environment",
+      "status": "planned",
+      "cost": "reasoning",
+      "depends_on": [],
+      "consumes": [],
+      "produces": [],
+      "settings": [],
+      "partial": null
+    },
+    {
+      "id": "decide.format",
+      "kind": "capability",
+      "title": "Format",
+      "summary": "The ad's shape: UGC, demo, before and after, unboxing, talking head or montage, and its length.",
+      "layer": "decide",
+      "area": "feature",
+      "parent": "decide",
+      "status": "planned",
+      "cost": "reasoning",
+      "depends_on": [],
+      "consumes": [],
+      "produces": [],
+      "settings": [],
+      "partial": null
+    },
+    {
+      "id": "decide.hook",
+      "kind": "capability",
+      "title": "Hook",
+      "summary": "The first two seconds: the line, the image and the motion that stop the scroll.",
+      "layer": "decide",
+      "area": "feature",
+      "parent": "decide",
+      "status": "planned",
+      "cost": "reasoning",
+      "depends_on": [],
+      "consumes": [],
+      "produces": [],
+      "settings": [],
+      "partial": null
+    },
+    {
+      "id": "decide.offer",
+      "kind": "capability",
+      "title": "Offer and call to action",
+      "summary": "Price, promo, urgency, guarantee, and the action asked for at the end.",
+      "layer": "decide",
+      "area": "feature",
+      "parent": "decide",
+      "status": "planned",
+      "cost": "reasoning",
+      "depends_on": [],
+      "consumes": [],
+      "produces": [],
+      "settings": [],
+      "partial": null
+    },
+    {
+      "id": "decide.output",
+      "kind": "capability",
+      "title": "Output",
+      "summary": "Platforms, aspect ratios, durations and how many variations to deliver.",
+      "layer": "decide",
+      "area": "feature",
+      "parent": "decide",
+      "status": "planned",
+      "cost": "free",
+      "depends_on": [
+        "understand.market"
+      ],
+      "consumes": [],
+      "produces": [],
+      "settings": [],
+      "partial": null
+    },
+    {
+      "id": "decide.product_shots",
+      "kind": "capability",
+      "title": "Product shots",
+      "summary": "How the product is shown so it stays exact: angles, close-ups, packshot, in use.",
+      "layer": "decide",
+      "area": "feature",
+      "parent": "decide",
+      "status": "planned",
+      "cost": "reasoning",
+      "depends_on": [],
+      "consumes": [],
+      "produces": [],
+      "settings": [],
+      "partial": null
+    },
+    {
+      "id": "decide.proof",
+      "kind": "capability",
+      "title": "Proof",
+      "summary": "Testimonials, reviews, demos and verified claims, each with its source.",
+      "layer": "decide",
+      "area": "feature",
+      "parent": "decide",
+      "status": "planned",
+      "cost": "reasoning",
+      "depends_on": [],
+      "consumes": [],
+      "produces": [],
+      "settings": [],
+      "partial": null
+    },
+    {
+      "id": "decide.script",
+      "kind": "capability",
+      "title": "Script",
+      "summary": "The words, scene by scene: voice-over, dialogue and on-screen lines, in the market's language mix.",
+      "layer": "decide",
+      "area": "feature",
+      "parent": "decide",
+      "status": "planned",
+      "cost": "reasoning",
+      "depends_on": [],
+      "consumes": [],
+      "produces": [],
+      "settings": [],
+      "partial": null
+    },
+    {
+      "id": "decide.strategy",
+      "kind": "capability",
+      "title": "Strategy",
+      "summary": "The goal and the angle: awareness, conversion or retargeting, and the one message the ad carries.",
+      "layer": "decide",
+      "area": "feature",
+      "parent": "decide",
+      "status": "planned",
+      "cost": "reasoning",
+      "depends_on": [
+        "understand.audience"
+      ],
+      "consumes": [],
+      "produces": [],
+      "settings": [],
+      "partial": null
+    },
+    {
+      "id": "decide.style",
+      "kind": "capability",
+      "title": "Style",
+      "summary": "The look and camera language: palette, grade, lens, shot types and motion.",
+      "layer": "decide",
+      "area": "feature",
+      "parent": "decide",
+      "status": "planned",
+      "cost": "reasoning",
+      "depends_on": [],
+      "consumes": [],
+      "produces": [],
+      "settings": [],
+      "partial": null
+    },
+    {
+      "id": "decide.style.tools.from_ad",
+      "kind": "tool",
+      "title": "Style from a reference ad",
+      "summary": "Reads a reference ad and writes its look and camera language as an editable style.",
+      "layer": "decide",
+      "area": "feature",
+      "parent": "decide.style",
+      "status": "planned",
+      "sources": [
+        "video"
+      ],
+      "fills": "style",
+      "cost": "reasoning",
+      "depends_on": [],
+      "consumes": [],
+      "produces": [],
+      "settings": [],
+      "partial": null
+    },
+    {
+      "id": "decide.style.tools.from_image",
+      "kind": "tool",
+      "title": "Style from an image",
+      "summary": "Reads an image the merchant likes and writes it as an editable style: palette, light, camera and mood.",
+      "layer": "decide",
+      "area": "feature",
+      "parent": "decide.style",
+      "status": "planned",
+      "sources": [
+        "image"
+      ],
+      "fills": "style",
+      "cost": "reasoning",
+      "depends_on": [],
+      "consumes": [],
+      "produces": [],
+      "settings": [],
+      "partial": null
+    },
+    {
+      "id": "decide.variations",
+      "kind": "capability",
+      "title": "Variations",
+      "summary": "Which variables to test, such as three hooks on one body, instead of random variants.",
+      "layer": "decide",
+      "area": "feature",
+      "parent": "decide",
+      "status": "planned",
+      "cost": "reasoning",
+      "depends_on": [],
+      "consumes": [],
+      "produces": [],
+      "settings": [],
+      "partial": null
+    },
+    {
+      "id": "decide.voice",
+      "kind": "capability",
+      "title": "Voice",
+      "summary": "How it sounds: the narrator's voice, accent, pace and energy.",
+      "layer": "decide",
+      "area": "feature",
+      "parent": "decide",
+      "status": "planned",
+      "cost": "reasoning",
+      "depends_on": [],
+      "consumes": [],
+      "produces": [],
+      "settings": [],
+      "partial": null
+    },
+    {
+      "id": "plan",
+      "kind": "layer",
+      "title": "Plan",
+      "summary": "Turns decisions into a storyboard of scenes: what each shot is, what to reuse or generate, which model makes it, and what must stay consistent.",
+      "layer": "plan",
+      "area": "feature",
+      "parent": null,
+      "status": "planned",
+      "rank": 4,
+      "hands_on": "ProductionPlan"
+    },
+    {
+      "id": "plan.continuity",
+      "kind": "capability",
+      "title": "Continuity",
+      "summary": "Keeps the cast, product and light the same across scenes with identity keyframes and references.",
+      "layer": "plan",
+      "area": "feature",
+      "parent": "plan",
+      "status": "planned",
+      "cost": "reasoning",
+      "depends_on": [],
+      "consumes": [],
+      "produces": [],
+      "settings": [],
+      "partial": null
+    },
+    {
+      "id": "plan.planner",
+      "kind": "capability",
+      "title": "Production planner",
+      "summary": "Orders the work into a run: what is made first and what waits on what.",
+      "layer": "plan",
+      "area": "feature",
+      "parent": "plan",
+      "status": "planned",
+      "cost": "free",
+      "depends_on": [],
+      "consumes": [],
+      "produces": [],
+      "settings": [],
+      "partial": null
+    },
+    {
+      "id": "plan.router",
+      "kind": "capability",
+      "title": "Router",
+      "summary": "Picks the model and route for each shot from what it needs and what each model accepts.",
+      "layer": "plan",
+      "area": "feature",
+      "parent": "plan",
+      "status": "planned",
+      "cost": "free",
+      "depends_on": [],
+      "consumes": [],
+      "produces": [],
+      "settings": [],
+      "partial": null
+    },
+    {
+      "id": "plan.sourcing",
+      "kind": "capability",
+      "title": "Sourcing",
+      "summary": "Per scene: reuse a merchant asset, edit it, or generate it.",
+      "layer": "plan",
+      "area": "feature",
+      "parent": "plan",
+      "status": "planned",
+      "cost": "reasoning",
+      "depends_on": [],
+      "consumes": [],
+      "produces": [],
+      "settings": [],
+      "partial": null
+    },
+    {
+      "id": "plan.storyboard",
+      "kind": "capability",
+      "title": "Storyboard",
+      "summary": "Scene by scene: shot, line, duration and what each scene must show. The plan a merchant edits.",
+      "layer": "plan",
+      "area": "feature",
+      "parent": "plan",
+      "status": "planned",
+      "cost": "reasoning",
+      "depends_on": [],
+      "consumes": [],
+      "produces": [],
+      "settings": [],
+      "partial": null
+    },
+    {
+      "id": "make",
+      "kind": "layer",
+      "title": "Make",
+      "summary": "Produces the media: images, video, voice, music, sound effects, and the final composition.",
+      "layer": "make",
+      "area": "feature",
+      "parent": null,
+      "status": "partial",
+      "rank": 5,
+      "hands_on": "Production"
+    },
+    {
+      "id": "make.compositing",
+      "kind": "capability",
+      "title": "Product compositing",
+      "summary": "Places the real product photo into a generated scene so the product stays exact.",
+      "layer": "make",
+      "area": "feature",
+      "parent": "make",
+      "status": "planned",
+      "cost": "paid",
+      "depends_on": [],
+      "consumes": [],
+      "produces": [],
+      "settings": [],
+      "partial": null
+    },
+    {
+      "id": "make.composition",
+      "kind": "capability",
+      "title": "Composition",
+      "summary": "Assembles the final ad: scenes, voice, music, effects, captions and brand end card.",
+      "layer": "make",
+      "area": "feature",
+      "parent": "make",
+      "status": "planned",
+      "cost": "free",
+      "depends_on": [
+        "decide.output",
+        "platform.generation"
+      ],
+      "consumes": [],
+      "produces": [],
+      "settings": [],
+      "partial": null
+    },
+    {
+      "id": "make.extend",
+      "kind": "capability",
+      "title": "Extend and stitch",
+      "summary": "Extends clips past one generation and stitches scenes into one shot.",
+      "layer": "make",
+      "area": "feature",
+      "parent": "make",
+      "status": "planned",
+      "cost": "paid",
+      "depends_on": [],
+      "consumes": [],
+      "produces": [],
+      "settings": [],
+      "partial": null
+    },
+    {
+      "id": "make.image",
+      "kind": "capability",
+      "title": "Image",
+      "summary": "Makes keyframes and stills with Nano Banana: compiles the brief for the model, sends it, stores and probes the image.",
+      "layer": "make",
+      "area": "feature",
+      "parent": "make",
+      "status": "working",
+      "cost": "paid",
+      "depends_on": [
+        "platform.assets",
+        "platform.catalog",
+        "platform.generation",
+        "platform.media",
+        "platform.providers",
+        "platform.providers.google"
+      ],
+      "consumes": [
+        "KeyframeBrief"
+      ],
+      "produces": [
+        "Rendered"
+      ],
+      "settings": [
+        {
+          "name": "aspect_ratio",
+          "summary": "Frame shape, from the output's platforms.",
+          "control": "auto"
+        },
+        {
+          "name": "image_size",
+          "summary": "1K, 2K or 4K.",
+          "control": "auto"
+        }
+      ],
+      "partial": null
+    },
+    {
+      "id": "make.image_editing",
+      "kind": "capability",
+      "title": "Image editing",
+      "summary": "Inpainting, background swaps and upscaling of existing images.",
+      "layer": "make",
+      "area": "feature",
+      "parent": "make",
+      "status": "planned",
+      "cost": "paid",
+      "depends_on": [],
+      "consumes": [],
+      "produces": [],
+      "settings": [],
+      "partial": null
+    },
+    {
+      "id": "make.reframe",
+      "kind": "capability",
+      "title": "Reframe",
+      "summary": "Cuts 9:16, 1:1 and 16:9 versions from one edit, keeping the subject in frame.",
+      "layer": "make",
+      "area": "feature",
+      "parent": "make",
+      "status": "planned",
+      "cost": "free",
+      "depends_on": [],
+      "consumes": [],
+      "produces": [],
+      "settings": [],
+      "partial": null
+    },
+    {
+      "id": "make.sound",
+      "kind": "capability",
+      "title": "Sound effects",
+      "summary": "Sound effects for each scene, from a library.",
+      "layer": "make",
+      "area": "feature",
+      "parent": "make",
+      "status": "planned",
+      "cost": "free",
+      "depends_on": [],
+      "consumes": [],
+      "produces": [],
+      "settings": [],
+      "partial": null
+    },
+    {
+      "id": "make.sound.tools.sfx_library",
+      "kind": "tool",
+      "title": "Sound effects library",
+      "summary": "Searches the sound library by description and length; returns clips with their licence.",
+      "layer": "make",
+      "area": "feature",
+      "parent": "make.sound",
+      "status": "planned",
+      "sources": [
+        "query"
+      ],
+      "fills": "effects",
+      "cost": "free",
+      "depends_on": [],
+      "consumes": [],
+      "produces": [],
+      "settings": [],
+      "partial": null
+    },
+    {
+      "id": "make.video",
+      "kind": "capability",
+      "title": "Video",
+      "summary": "Makes clips with Gemini Omni Flash: compiles the brief, uploads its images, follows the job, stores and probes the video. Running and unknown jobs can be resumed.",
+      "layer": "make",
+      "area": "feature",
+      "parent": "make",
+      "status": "working",
+      "cost": "paid",
+      "depends_on": [
+        "platform.assets",
+        "platform.catalog",
+        "platform.generation",
+        "platform.media",
+        "platform.providers",
+        "platform.providers.google"
+      ],
+      "consumes": [
+        "ClipBrief"
+      ],
+      "produces": [
+        "Rendered"
+      ],
+      "settings": [
+        {
+          "name": "duration_s",
+          "summary": "Clip length, within the model's range.",
+          "control": "auto"
+        },
+        {
+          "name": "resolution",
+          "summary": "360p to 4K; higher costs more per second.",
+          "control": "auto"
+        }
+      ],
+      "partial": null
+    },
+    {
+      "id": "make.voice_music",
+      "kind": "capability",
+      "title": "Voice and music",
+      "summary": "Narration and music: generated, or picked from a library.",
+      "layer": "make",
+      "area": "feature",
+      "parent": "make",
+      "status": "planned",
+      "cost": "paid",
+      "depends_on": [],
+      "consumes": [],
+      "produces": [],
+      "settings": [],
+      "partial": null
+    },
+    {
+      "id": "make.voice_music.tools.music_library",
+      "kind": "tool",
+      "title": "Music library",
+      "summary": "Searches the music library by mood, tempo and length; returns tracks with their licence.",
+      "layer": "make",
+      "area": "feature",
+      "parent": "make.voice_music",
+      "status": "planned",
+      "sources": [
+        "query"
+      ],
+      "fills": "music",
+      "cost": "free",
+      "depends_on": [],
+      "consumes": [],
+      "produces": [],
+      "settings": [],
+      "partial": null
+    },
+    {
+      "id": "evaluate",
+      "kind": "layer",
+      "title": "Evaluate",
+      "summary": "Reviews every output against the brief, scores variations, and feeds what was kept or rejected back into memory.",
+      "layer": "evaluate",
+      "area": "feature",
+      "parent": null,
+      "status": "planned",
+      "rank": 6,
+      "hands_on": "Review"
+    },
+    {
+      "id": "evaluate.critique",
+      "kind": "capability",
+      "title": "Critique",
+      "summary": "Reviews each output against the brief before the merchant sees it: hook strength, brand fit, product accuracy.",
+      "layer": "evaluate",
+      "area": "feature",
+      "parent": "evaluate",
+      "status": "planned",
+      "cost": "reasoning",
+      "depends_on": [],
+      "consumes": [],
+      "produces": [],
+      "settings": [],
+      "partial": null
+    },
+    {
+      "id": "evaluate.learn",
+      "kind": "capability",
+      "title": "Learn",
+      "summary": "Writes what was kept, rejected and how it performed back to memory.",
+      "layer": "evaluate",
+      "area": "feature",
+      "parent": "evaluate",
+      "status": "planned",
+      "cost": "free",
+      "depends_on": [],
+      "consumes": [],
+      "produces": [],
+      "settings": [],
+      "partial": null
+    },
+    {
+      "id": "evaluate.score",
+      "kind": "capability",
+      "title": "Score",
+      "summary": "Predicts how strong each variation is, to rank them.",
+      "layer": "evaluate",
+      "area": "feature",
+      "parent": "evaluate",
+      "status": "planned",
+      "cost": "reasoning",
+      "depends_on": [],
+      "consumes": [],
+      "produces": [],
+      "settings": [],
+      "partial": null
+    },
+    {
+      "id": "middleware",
+      "kind": "layer",
+      "title": "Middleware",
+      "summary": "The chain the kernel runs around every feature call: scope, settings, mode, cost, approval, ledger, quality and policy. Features never import it.",
+      "layer": "middleware",
+      "area": "middleware",
+      "parent": null,
+      "status": "partial",
+      "rank": 7,
+      "hands_on": null
+    },
+    {
+      "id": "middleware.approval",
+      "kind": "middleware",
+      "title": "Approval",
+      "summary": "Live paid work runs only for the exact amount the person confirmed, and never above the spending cap. Simulated work needs no approval.",
+      "layer": "middleware",
+      "area": "middleware",
+      "parent": "middleware",
+      "status": "partial",
+      "order": 50,
+      "applies": [
+        "paid"
+      ],
+      "cost": "free",
+      "depends_on": [
+        "middleware.cost"
+      ],
+      "consumes": [],
+      "produces": [],
+      "settings": [],
+      "partial": "One cap from settings; no per-workspace budgets or approvers yet."
+    },
+    {
+      "id": "middleware.cost",
+      "kind": "middleware",
+      "title": "Cost",
+      "summary": "Prices every billable call before it runs, from the feature's quote and versioned prices, and prices what the provider reports afterwards.",
+      "layer": "middleware",
+      "area": "middleware",
+      "parent": "middleware",
+      "status": "working",
+      "order": 40,
+      "applies": [
+        "reasoning",
+        "paid"
+      ],
+      "cost": "free",
+      "depends_on": [
+        "platform.catalog"
+      ],
+      "consumes": [],
+      "produces": [],
+      "settings": [],
+      "partial": null
+    },
+    {
+      "id": "middleware.ledger",
+      "kind": "middleware",
+      "title": "Ledger and trace",
+      "summary": "Every paid call is recorded before it is sent, sent at most once, closed with its outcome and actual cost, and traced event by event.",
+      "layer": "middleware",
+      "area": "middleware",
+      "parent": "middleware",
+      "status": "working",
+      "order": 70,
+      "applies": [
+        "reasoning",
+        "paid"
+      ],
+      "cost": "free",
+      "depends_on": [
+        "middleware.cost",
+        "platform.assets",
+        "platform.catalog",
+        "platform.db",
+        "platform.providers"
+      ],
+      "consumes": [],
+      "produces": [],
+      "settings": [],
+      "partial": null
+    },
+    {
+      "id": "middleware.mode",
+      "kind": "middleware",
+      "title": "Mode",
+      "summary": "Plan, preview or produce: decides per call whether the work runs live or is simulated at $0, and refuses live work when no provider is configured.",
+      "layer": "middleware",
+      "area": "middleware",
+      "parent": "middleware",
+      "status": "working",
+      "order": 30,
+      "applies": [
+        "free",
+        "reasoning",
+        "paid"
+      ],
+      "cost": "free",
+      "depends_on": [],
+      "consumes": [],
+      "produces": [],
+      "settings": [],
+      "partial": null
+    },
+    {
+      "id": "middleware.policy",
+      "kind": "middleware",
+      "title": "Policy",
+      "summary": "Checks claims, consent, licences and platform rules before money is spent and before export.",
+      "layer": "middleware",
+      "area": "middleware",
+      "parent": "middleware",
+      "status": "planned",
+      "order": 60,
+      "applies": [
+        "free",
+        "reasoning",
+        "paid"
+      ],
+      "cost": "free",
+      "depends_on": [],
+      "consumes": [],
+      "produces": [],
+      "settings": [],
+      "partial": null
+    },
+    {
+      "id": "middleware.quality",
+      "kind": "middleware",
+      "title": "Quality check",
+      "summary": "After every output, compares what was measured with what the feature asked for: aspect, duration, audio. Technical checks only; no visual or brand review yet.",
+      "layer": "middleware",
+      "area": "middleware",
+      "parent": "middleware",
+      "status": "partial",
+      "order": 80,
+      "applies": [
+        "paid"
+      ],
+      "cost": "free",
+      "depends_on": [
+        "platform.media"
+      ],
+      "consumes": [],
+      "produces": [],
+      "settings": [],
+      "partial": "Technical checks only; no visual or brand review yet."
+    },
+    {
+      "id": "middleware.scope",
+      "kind": "middleware",
+      "title": "Scope",
+      "summary": "Every call runs as one actor in one workspace, and everything it records is theirs.",
+      "layer": "middleware",
+      "area": "middleware",
+      "parent": "middleware",
+      "status": "working",
+      "order": 10,
+      "applies": [
+        "free",
+        "reasoning",
+        "paid"
+      ],
+      "cost": "free",
+      "depends_on": [],
+      "consumes": [],
+      "produces": [],
+      "settings": [],
+      "partial": null
+    },
+    {
+      "id": "middleware.settings",
+      "kind": "middleware",
+      "title": "Settings",
+      "summary": "Resolves every feature setting: the merchant's lock, else an accepted suggestion, else the default, and records where each value came from.",
+      "layer": "middleware",
+      "area": "middleware",
+      "parent": "middleware",
+      "status": "planned",
+      "order": 20,
+      "applies": [
+        "free",
+        "reasoning",
+        "paid"
+      ],
+      "cost": "free",
+      "depends_on": [],
+      "consumes": [],
+      "produces": [],
+      "settings": [],
+      "partial": null
+    },
+    {
+      "id": "platform",
+      "kind": "layer",
+      "title": "Platform",
+      "summary": "The plumbing features and middleware stand on: database, media store, model catalog, provider clients, tenancy, skills. Not part of the engine map.",
+      "layer": "platform",
+      "area": "platform",
+      "parent": null,
+      "status": "partial",
+      "rank": 8,
+      "hands_on": null
+    },
+    {
+      "id": "platform.assets",
+      "kind": "capability",
+      "title": "Media store",
+      "summary": "Stores media bytes by validated key with their hash and size; local disk today.",
+      "layer": "platform",
+      "area": "platform",
+      "parent": "platform",
+      "status": "working",
+      "cost": "free",
+      "depends_on": [],
+      "consumes": [],
+      "produces": [],
+      "settings": [],
+      "partial": null
+    },
+    {
+      "id": "platform.catalog",
+      "kind": "capability",
+      "title": "Model catalog",
+      "summary": "Every model the engine may use, with its capabilities and limits, from catalog.yaml.",
+      "layer": "platform",
+      "area": "platform",
+      "parent": "platform",
+      "status": "working",
+      "cost": "free",
+      "depends_on": [],
+      "consumes": [],
+      "produces": [],
+      "settings": [],
+      "partial": null
+    },
+    {
+      "id": "platform.db",
+      "kind": "capability",
+      "title": "Database",
+      "summary": "Declarative base, engine and sessions, migrations and the table registry Alembic reads.",
+      "layer": "platform",
+      "area": "platform",
+      "parent": "platform",
+      "status": "working",
+      "cost": "free",
+      "depends_on": [],
+      "consumes": [],
+      "produces": [],
+      "settings": [],
+      "partial": null
+    },
+    {
+      "id": "platform.executor",
+      "kind": "capability",
+      "title": "Executor",
+      "summary": "Runs a planned production in order, durably, so a crash resumes where it stopped.",
+      "layer": "platform",
+      "area": "platform",
+      "parent": "platform",
+      "status": "planned",
+      "cost": "free",
+      "depends_on": [],
+      "consumes": [],
+      "produces": [],
+      "settings": [],
+      "partial": null
+    },
+    {
+      "id": "platform.generation",
+      "kind": "capability",
+      "title": "Media generation",
+      "summary": "The kinds of step whose work is a model making media: MediaStep for one call, JobStep for long jobs that are polled and resumed. Each stores and probes the file and returns it as Rendered.",
+      "layer": "platform",
+      "area": "platform",
+      "parent": "platform",
+      "status": "working",
+      "cost": "paid",
+      "depends_on": [
+        "platform.assets",
+        "platform.catalog",
+        "platform.media",
+        "platform.providers"
+      ],
+      "consumes": [],
+      "produces": [],
+      "settings": [],
+      "partial": null
+    },
+    {
+      "id": "platform.libraries",
+      "kind": "capability",
+      "title": "Libraries",
+      "summary": "Search ports for sound effects, music and stock media: a local folder first, a provider later. Every item carries its licence.",
+      "layer": "platform",
+      "area": "platform",
+      "parent": "platform",
+      "status": "planned",
+      "cost": "free",
+      "depends_on": [],
+      "consumes": [],
+      "produces": [],
+      "settings": [],
+      "partial": null
+    },
+    {
+      "id": "platform.media",
+      "kind": "capability",
+      "title": "Media probe",
+      "summary": "Measures images and clips with ffprobe: size, duration, aspect, audio.",
+      "layer": "platform",
+      "area": "platform",
+      "parent": "platform",
+      "status": "working",
+      "cost": "free",
+      "depends_on": [],
+      "consumes": [],
+      "produces": [],
+      "settings": [],
+      "partial": null
+    },
+    {
+      "id": "platform.providers",
+      "kind": "group",
+      "title": "Providers",
+      "summary": "Clients for model providers and the provider-neutral errors they raise.",
+      "layer": "platform",
+      "area": "platform",
+      "parent": "platform",
+      "status": "working"
+    },
+    {
+      "id": "platform.providers.google",
+      "kind": "capability",
+      "title": "Google provider",
+      "summary": "Gemini platform clients in our GCP project (a billable client that never retries), Cloud Storage hand-off, and adapters for Nano Banana and Omni.",
+      "layer": "platform",
+      "area": "platform",
+      "parent": "platform.providers",
+      "status": "working",
+      "cost": "paid",
+      "depends_on": [
+        "platform.catalog",
+        "platform.generation"
+      ],
+      "consumes": [],
+      "produces": [],
+      "settings": [],
+      "partial": null
+    },
+    {
+      "id": "platform.providers.openai_compat",
+      "kind": "capability",
+      "title": "OpenAI-compatible provider",
+      "summary": "Chat client for any OpenAI-compatible endpoint (interim: DeepSeek on Featherless), with failures mapped to provider-neutral errors.",
+      "layer": "platform",
+      "area": "platform",
+      "parent": "platform.providers",
+      "status": "working",
+      "cost": "reasoning",
+      "depends_on": [],
+      "consumes": [],
+      "produces": [],
+      "settings": [],
+      "partial": null
+    },
+    {
+      "id": "platform.reasoning",
+      "kind": "capability",
+      "title": "Reasoning runtime",
+      "summary": "Runs each feature's LLM call as engine work, like the media models: priced from the catalog, simulated in plan mode, recorded in the ledger, its answer a checked schema saved as JSON.",
+      "layer": "platform",
+      "area": "platform",
+      "parent": "platform",
+      "status": "partial",
+      "cost": "reasoning",
+      "depends_on": [
+        "platform.assets",
+        "platform.catalog",
+        "platform.providers",
+        "platform.providers.openai_compat"
+      ],
+      "consumes": [],
+      "produces": [],
+      "settings": [],
+      "partial": "no tools, images or skills context yet; one OpenAI-compatible provider"
+    },
+    {
+      "id": "platform.skills",
+      "kind": "capability",
+      "title": "Skills library",
+      "summary": "Loads the professional creative skills from skills/ with a version, for reasoning prompts.",
+      "layer": "platform",
+      "area": "platform",
+      "parent": "platform",
+      "status": "working",
+      "cost": "free",
+      "depends_on": [],
+      "consumes": [],
+      "produces": [],
+      "settings": [],
+      "partial": null
+    },
+    {
+      "id": "platform.tenancy",
+      "kind": "capability",
+      "title": "Workspaces and brands",
+      "summary": "Workspaces (tenants), memberships, roles and brands; every request acts as one actor in one workspace.",
+      "layer": "platform",
+      "area": "platform",
+      "parent": "platform",
+      "status": "working",
+      "cost": "free",
+      "depends_on": [
+        "platform.db"
+      ],
+      "consumes": [],
+      "produces": [],
+      "settings": [],
+      "partial": null
+    }
+  ],
+  "edges": [
+    {
+      "source": "decide.output",
+      "target": "understand.market"
+    },
+    {
+      "source": "decide.strategy",
+      "target": "understand.audience"
+    },
+    {
+      "source": "make.composition",
+      "target": "decide.output"
+    },
+    {
+      "source": "make.composition",
+      "target": "platform.generation"
+    },
+    {
+      "source": "make.image",
+      "target": "platform.assets"
+    },
+    {
+      "source": "make.image",
+      "target": "platform.catalog"
+    },
+    {
+      "source": "make.image",
+      "target": "platform.generation"
+    },
+    {
+      "source": "make.image",
+      "target": "platform.media"
+    },
+    {
+      "source": "make.image",
+      "target": "platform.providers"
+    },
+    {
+      "source": "make.image",
+      "target": "platform.providers.google"
+    },
+    {
+      "source": "make.video",
+      "target": "platform.assets"
+    },
+    {
+      "source": "make.video",
+      "target": "platform.catalog"
+    },
+    {
+      "source": "make.video",
+      "target": "platform.generation"
+    },
+    {
+      "source": "make.video",
+      "target": "platform.media"
+    },
+    {
+      "source": "make.video",
+      "target": "platform.providers"
+    },
+    {
+      "source": "make.video",
+      "target": "platform.providers.google"
+    },
+    {
+      "source": "middleware.approval",
+      "target": "middleware.cost"
+    },
+    {
+      "source": "middleware.cost",
+      "target": "platform.catalog"
+    },
+    {
+      "source": "middleware.ledger",
+      "target": "middleware.cost"
+    },
+    {
+      "source": "middleware.ledger",
+      "target": "platform.assets"
+    },
+    {
+      "source": "middleware.ledger",
+      "target": "platform.catalog"
+    },
+    {
+      "source": "middleware.ledger",
+      "target": "platform.db"
+    },
+    {
+      "source": "middleware.ledger",
+      "target": "platform.providers"
+    },
+    {
+      "source": "middleware.quality",
+      "target": "platform.media"
+    },
+    {
+      "source": "platform.generation",
+      "target": "platform.assets"
+    },
+    {
+      "source": "platform.generation",
+      "target": "platform.catalog"
+    },
+    {
+      "source": "platform.generation",
+      "target": "platform.media"
+    },
+    {
+      "source": "platform.generation",
+      "target": "platform.providers"
+    },
+    {
+      "source": "platform.providers.google",
+      "target": "platform.catalog"
+    },
+    {
+      "source": "platform.providers.google",
+      "target": "platform.generation"
+    },
+    {
+      "source": "platform.reasoning",
+      "target": "platform.assets"
+    },
+    {
+      "source": "platform.reasoning",
+      "target": "platform.catalog"
+    },
+    {
+      "source": "platform.reasoning",
+      "target": "platform.providers"
+    },
+    {
+      "source": "platform.reasoning",
+      "target": "platform.providers.openai_compat"
+    },
+    {
+      "source": "platform.tenancy",
+      "target": "platform.db"
+    },
+    {
+      "source": "studio.api",
+      "target": "make"
+    },
+    {
+      "source": "studio.api",
+      "target": "make.image"
+    },
+    {
+      "source": "studio.api",
+      "target": "make.video"
+    },
+    {
+      "source": "studio.api",
+      "target": "middleware.approval"
+    },
+    {
+      "source": "studio.api",
+      "target": "middleware.cost"
+    },
+    {
+      "source": "studio.api",
+      "target": "middleware.ledger"
+    },
+    {
+      "source": "studio.api",
+      "target": "platform.assets"
+    },
+    {
+      "source": "studio.api",
+      "target": "platform.catalog"
+    },
+    {
+      "source": "studio.api",
+      "target": "platform.db"
+    },
+    {
+      "source": "studio.api",
+      "target": "platform.tenancy"
+    },
+    {
+      "source": "studio.lab",
+      "target": "make"
+    },
+    {
+      "source": "studio.lab",
+      "target": "make.image"
+    },
+    {
+      "source": "studio.lab",
+      "target": "make.video"
+    },
+    {
+      "source": "studio.lab",
+      "target": "middleware.cost"
+    },
+    {
+      "source": "studio.lab",
+      "target": "middleware.ledger"
+    },
+    {
+      "source": "studio.lab",
+      "target": "platform.db"
+    },
+    {
+      "source": "studio.lab",
+      "target": "platform.tenancy"
+    },
+    {
+      "source": "studio.lab",
+      "target": "understand.product"
+    },
+    {
+      "source": "understand.product",
+      "target": "platform.reasoning"
+    }
+  ],
+  "counts": {
+    "working": 17,
+    "partial": 4,
+    "planned": 49
+  }
+}

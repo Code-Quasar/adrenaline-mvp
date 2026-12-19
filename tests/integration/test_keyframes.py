@@ -6,20 +6,23 @@ from uuid import uuid4
 
 import pytest
 
-from adrenaline.assets.store import LocalMediaStore
-from adrenaline.core.actor import Actor
+from adrenaline.core.actor import Actor, Role
 from adrenaline.core.errors import ConflictError
-from adrenaline.core.ids import UserId
-from adrenaline.db.session import SessionFactory
-from adrenaline.foundation.catalog import ModelCatalog
-from adrenaline.foundation.errors import OutcomeUnknownError, ProviderError
-from adrenaline.foundation.google.interactions import JobUsage
-from adrenaline.foundation.google.nano_banana import ImageRequest, ImageResult
-from adrenaline.foundation.pricing import PricingCatalog
-from adrenaline.generation.nano_banana.compiler import KeyframeBrief
-from adrenaline.production.keyframes import KeyframeService
-from adrenaline.production.models import AttemptStatus
-from adrenaline.tenancy.service import TenancyService
+from adrenaline.core.ids import UserId, WorkspaceId
+from adrenaline.kernel.contract import CostClass
+from adrenaline.kernel.modes import Mode
+from adrenaline.kernel.pipeline import Call
+from adrenaline.make.image.capability import ImageStep
+from adrenaline.make.image.schemas import KeyframeBrief
+from adrenaline.middleware.ledger.models import AttemptStatus
+from adrenaline.platform.assets.capability import LocalMediaStore
+from adrenaline.platform.catalog.capability import JobUsage, ModelCatalog
+from adrenaline.platform.db.session import SessionFactory
+from adrenaline.platform.generation.capability import MediaKind, Rendered
+from adrenaline.platform.providers.errors import OutcomeUnknownError, ProviderError
+from adrenaline.platform.providers.google.nano_banana import ImageRequest, ImageResult
+from adrenaline.platform.tenancy.service import TenancyService
+from tests.chain import Chain
 from tests.media import ffmpeg_available, make_image
 
 pytestmark = pytest.mark.skipif(not ffmpeg_available(), reason="needs ffmpeg and ffprobe")
@@ -60,22 +63,19 @@ def png(tmp_path_factory: pytest.TempPathFactory) -> bytes:
     return make_image(path, width=1536, height=2752).read_bytes()
 
 
-def service(sessions: SessionFactory, nano: FakeNano, root: Path) -> KeyframeService:
-    models = ModelCatalog.load()
-    return KeyframeService(
-        sessions, models, PricingCatalog.load(models), nano, LocalMediaStore(root)
-    )
+def service(nano: FakeNano, root: Path) -> ImageStep:
+    return ImageStep(ModelCatalog.load(), nano, LocalMediaStore(root))
 
 
 async def test_keyframe_is_generated_stored_and_priced(
     sessions: SessionFactory, actor: Actor, png: bytes, tmp_path: Path
 ) -> None:
-    keyframes = service(sessions, FakeNano(png), tmp_path)
-    estimate = keyframes.estimate(KeyframeBrief(prompt="A presenter."))
-    assert estimate.usd == Decimal("0.050400")  # 1680 image tokens x $30/1M
+    chain = Chain(sessions)
+    keyframes = service(FakeNano(png), tmp_path)
+    call = await chain.start(keyframes, actor, KeyframeBrief(prompt="A presenter."))
+    assert call.estimate.usd == Decimal("0.050400")  # 1680 image tokens x $30/1M
 
-    attempt_id = await keyframes.start(actor, estimate)
-    view = await keyframes.run(actor, attempt_id)
+    view = await chain.run(call)
 
     assert view.status is AttemptStatus.SUCCEEDED
     assert view.validation_issues == []
@@ -85,15 +85,15 @@ async def test_keyframe_is_generated_stored_and_priced(
     assert view.output_key.endswith(".png")
     assert (tmp_path / view.output_key).read_bytes() == png
     with pytest.raises(ConflictError):
-        await keyframes.run(actor, attempt_id)
+        await chain.run(call)
 
 
 async def test_refusal_is_a_recorded_failure(
     sessions: SessionFactory, actor: Actor, tmp_path: Path
 ) -> None:
-    keyframes = service(sessions, FakeNano(None), tmp_path)
-    attempt_id = await keyframes.start(actor, keyframes.estimate(KeyframeBrief(prompt="x")))
-    view = await keyframes.run(actor, attempt_id)
+    chain = Chain(sessions)
+    call = await chain.start(service(FakeNano(None), tmp_path), actor, KeyframeBrief(prompt="x"))
+    view = await chain.run(call)
     assert view.status is AttemptStatus.FAILED
     assert view.error == "I can't make that image."
     assert view.actual_usd is not None  # refused output can still be billed
@@ -103,10 +103,65 @@ async def test_ambiguous_generation_is_recorded_not_retried(
     sessions: SessionFactory, actor: Actor, tmp_path: Path
 ) -> None:
     nano = FakeNano(None, error=OutcomeUnknownError("timeout", provider="google"))
-    keyframes = service(sessions, nano, tmp_path)
-    attempt_id = await keyframes.start(actor, keyframes.estimate(KeyframeBrief(prompt="x")))
-    view = await keyframes.run(actor, attempt_id)
+    chain = Chain(sessions)
+    call = await chain.start(service(nano, tmp_path), actor, KeyframeBrief(prompt="x"))
+    view = await chain.run(call)
     assert view.status is AttemptStatus.OUTCOME_UNKNOWN
     with pytest.raises(ConflictError):
-        await keyframes.run(actor, attempt_id)
+        await chain.run(call)
     assert nano.calls == 1
+
+
+async def test_plan_mode_stores_a_placeholder_and_bills_nothing(
+    sessions: SessionFactory, actor: Actor, tmp_path: Path
+) -> None:
+    nano = FakeNano(None)
+    chain = Chain(sessions)
+    call = await chain.start(
+        service(nano, tmp_path), actor, KeyframeBrief(prompt="x"), mode=Mode.PLAN
+    )
+    view = await chain.run(call)
+    assert view.simulated
+    assert view.status is AttemptStatus.SUCCEEDED
+    assert view.actual_usd == Decimal(0)
+    assert view.estimated_usd == Decimal("0.050400")
+    assert nano.calls == 0
+
+
+def direct_call(step: ImageStep, brief: KeyframeBrief) -> Call:
+    """A call as the chain hands it to the step, without the chain."""
+    actor = Actor(UserId(uuid4()), WorkspaceId(uuid4()), Role.OWNER)
+    call = Call(node="make.image", work=step, actor=actor, cost=CostClass.PAID)
+    call.attempt_id = uuid4()
+    call.request = step.quote(brief).request.model_dump(mode="json")
+    return call
+
+
+async def test_the_step_returns_the_stored_image(png: bytes, tmp_path: Path) -> None:
+    step = service(FakeNano(png), tmp_path)
+    call = direct_call(step, KeyframeBrief(prompt="A presenter."))
+    outcome = await step.send(call)
+    assert outcome.value == Rendered(
+        key=outcome.stored.key,
+        kind=MediaKind.IMAGE,
+        width=1536,
+        height=2752,
+        attempt_id=call.attempt_id,
+    )
+
+
+async def test_plan_mode_returns_a_placeholder_of_the_right_shape(tmp_path: Path) -> None:
+    step = service(FakeNano(None), tmp_path)
+    call = direct_call(step, KeyframeBrief(prompt="x", aspect_ratio="9:16"))
+    rendered = (await step.simulate(call)).value
+    assert isinstance(rendered, Rendered)
+    assert rendered.simulated
+    assert rendered.key.endswith(".simulated.png")
+    assert (rendered.width, rendered.height) == (180, 320)
+
+
+async def test_without_a_provider_the_step_only_plans(tmp_path: Path) -> None:
+    step = ImageStep(ModelCatalog.load(), None, LocalMediaStore(tmp_path))
+    assert not step.live
+    with pytest.raises(ProviderError, match="no image provider"):
+        await step.send(direct_call(step, KeyframeBrief(prompt="x")))

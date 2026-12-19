@@ -7,8 +7,8 @@ from pydantic import SecretStr
 from sqlalchemy import make_url, text
 from sqlalchemy.ext.asyncio import AsyncEngine, create_async_engine
 
-from adrenaline.db import migrate
-from adrenaline.db.session import SessionFactory, create_engine, create_session_factory
+from adrenaline.platform.db import migrate
+from adrenaline.platform.db.session import SessionFactory, create_engine, create_session_factory
 from tests.postgres import postgres_url, unavailable_reason
 
 

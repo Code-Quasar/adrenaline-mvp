@@ -13,7 +13,7 @@ from urllib.parse import unquote
 import pytest
 from google.oauth2.credentials import Credentials
 
-from adrenaline.foundation.google.provider import GoogleProvider
+from adrenaline.platform.providers.google.provider import GoogleProvider
 
 
 @dataclass

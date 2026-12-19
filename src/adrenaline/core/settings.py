@@ -48,6 +48,15 @@ class Settings(BaseSettings):
     gcp_bucket: str | None = None
     model_request_timeout_ms: int = Field(default=120_000, gt=0)
 
+    # Reasoning: `llm_model` is the catalog model every reasoning step runs on.
+    # It runs live on an OpenAI-compatible endpoint when the URL and key are set
+    # (the interim LLM until the Gemini reasoning models are wired); without
+    # them, reasoning steps are quoted and simulated but never sent.
+    llm_model: str = "featherless/deepseek-v4-pro"
+    llm_base_url: str | None = None
+    llm_api_key: SecretStr | None = None
+    llm_timeout_s: float = Field(default=300.0, gt=0)
+
     media_root: Path = Path("var/media")
     # Most one console generation may cost; the server refuses anything above it.
     console_max_usd: Decimal = Field(default=Decimal("2.00"), gt=0)
@@ -69,4 +78,7 @@ class Settings(BaseSettings):
 
     def secret_values(self) -> list[str]:
         """Every configured secret, for log redaction."""
-        return [self.database_url.get_secret_value()]
+        secrets = [self.database_url.get_secret_value()]
+        if self.llm_api_key is not None:
+            secrets.append(self.llm_api_key.get_secret_value())
+        return secrets
