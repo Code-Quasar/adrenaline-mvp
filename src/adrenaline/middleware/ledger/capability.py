@@ -90,6 +90,24 @@ class AttemptRecorder:
         )
         return attempt_id
 
+    async def reusable(self, actor: Actor, estimate: Estimate[Any]) -> GenerationAttempt | None:
+        """The latest paid attempt that made exactly this request and stored its output."""
+        async with self._sessions() as session:
+            found = await session.execute(
+                select(GenerationAttempt)
+                .where(
+                    GenerationAttempt.workspace_id == actor.workspace_id,
+                    GenerationAttempt.model_id == estimate.model.id,
+                    GenerationAttempt.fingerprint == estimate.request.fingerprint(),
+                    GenerationAttempt.status == AttemptStatus.SUCCEEDED,
+                    GenerationAttempt.simulated.is_(False),
+                    GenerationAttempt.output_key.is_not(None),
+                )
+                .order_by(GenerationAttempt.created_at.desc())
+                .limit(1)
+            )
+            return found.scalar_one_or_none()
+
     async def is_simulated(self, actor: Actor, attempt_id: UUID) -> bool:
         return (await self.load(actor, attempt_id)).simulated
 
@@ -291,6 +309,14 @@ class Ledger(Middleware):
         if call.resuming:
             return
         estimate = estimate_of(call)
+        if not call.simulated:
+            # The same request already paid for and stored: use it, never pay twice.
+            done = await self.recorder.reusable(call.actor, estimate)
+            if done is not None and done.output_key is not None:
+                call.attempt_id = done.id
+                call.facts["reused"] = done.output_key
+                trace.event("attempt", "reused", status="ok", output_key=done.output_key)
+                return
         call.attempt_id = await self.recorder.start(
             call.actor, estimate, background=call.background, simulated=call.simulated
         )
@@ -299,7 +325,8 @@ class Ledger(Middleware):
         if call.attempt_id is None:
             raise RuntimeError("run a call after start, or give it an attempt to resume")
         attempt_id = call.attempt_id
-        if call.resuming or await self.recorder.is_simulated(call.actor, attempt_id):
+        reused = "reused" in call.facts
+        if call.resuming or reused or await self.recorder.is_simulated(call.actor, attempt_id):
             attempt = await self.recorder.load(call.actor, attempt_id)
         else:
             attempt = await self.recorder.claim_for_submit(call.actor, attempt_id)
@@ -319,6 +346,9 @@ class Ledger(Middleware):
 
     async def finish(self, call: Call, outcome: Outcome) -> None:
         if call.attempt_id is None:
+            return
+        if "reused" in call.facts:  # the earlier attempt's record stands as it is
+            call.facts["attempt"] = await self.recorder.view(call.actor, call.attempt_id)
             return
         actor, attempt_id = call.actor, call.attempt_id
         cost = call.price(outcome.usage) if call.price and outcome.usage is not None else None

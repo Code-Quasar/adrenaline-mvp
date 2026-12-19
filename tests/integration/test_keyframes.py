@@ -165,3 +165,49 @@ async def test_without_a_provider_the_step_only_plans(tmp_path: Path) -> None:
     assert not step.live
     with pytest.raises(ProviderError, match="no image provider"):
         await step.send(direct_call(step, KeyframeBrief(prompt="x")))
+
+
+async def test_an_identical_request_already_paid_for_is_reused_not_sent(
+    sessions: SessionFactory, actor: Actor, png: bytes, tmp_path: Path
+) -> None:
+    chain = Harness(sessions)
+    nano = FakeNano(png)
+    keyframes = service(nano, tmp_path)
+    brief = KeyframeBrief(prompt="A presenter, reused.")
+    first = await chain.run(await chain.start(keyframes, actor, brief))
+
+    again = await chain.start(keyframes, actor, brief)
+    outcome = await chain.runner.run(again)
+
+    assert nano.calls == 1
+    assert again.attempt_id == first.id
+    assert isinstance(outcome.value, Rendered)
+    assert outcome.value.key == first.output_key
+    assert (await chain.view(again)).actual_usd == first.actual_usd  # the record is unchanged
+
+
+async def test_no_more_calls_are_in_flight_than_the_model_allows(
+    sessions: SessionFactory, actor: Actor, png: bytes, tmp_path: Path
+) -> None:
+    import asyncio
+
+    class SlowNano(FakeNano):
+        in_flight = 0
+        most = 0
+
+        async def generate(self, request: ImageRequest, *, timeout_s: float) -> ImageResult:
+            SlowNano.in_flight += 1
+            SlowNano.most = max(SlowNano.most, SlowNano.in_flight)
+            await asyncio.sleep(0.05)
+            SlowNano.in_flight -= 1
+            return await super().generate(request, timeout_s=timeout_s)
+
+    chain = Harness(sessions, cap_usd=Decimal(10))
+    keyframes = service(SlowNano(png), tmp_path)
+    calls = [
+        await chain.start(keyframes, actor, KeyframeBrief(prompt=f"Frame {i}.")) for i in range(9)
+    ]
+    await asyncio.gather(*(chain.runner.run(call) for call in calls))
+
+    limit = ModelCatalog.load().get(keyframes.model_id).max_concurrency
+    assert SlowNano.most == limit

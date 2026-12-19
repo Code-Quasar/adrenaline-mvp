@@ -13,6 +13,9 @@ prices:
   - {model: google/gemini-nano-banana-2.1, unit: input_tokens, usd_per_million: "1.50", effective_from: 2026-10-06, source: https://ai.google.dev/gemini-api/docs/pricing#gemini-nano-banana-2.1}
   - {model: google/gemini-nano-banana-2.1, unit: output_tokens, usd_per_million: "7.50", effective_from: 2026-10-06, source: https://ai.google.dev/gemini-api/docs/pricing#gemini-nano-banana-2.1}
   - {model: google/gemini-nano-banana-2.1, unit: output_image_tokens, usd_per_million: "30.00", effective_from: 2026-10-06, source: https://ai.google.dev/gemini-api/docs/pricing#gemini-nano-banana-2.1}
+  - {model: google/gemini-nano-banana-3, unit: input_tokens, usd_per_million: "1.50", effective_from: 2026-12-01, source: https://aistudio.google.com/docs/models/gemini-nano-banana-3}
+  - {model: google/gemini-nano-banana-3, unit: output_tokens, usd_per_million: "7.50", effective_from: 2026-12-01, source: https://aistudio.google.com/docs/models/gemini-nano-banana-3}
+  - {model: google/gemini-nano-banana-3, unit: output_image_tokens, usd_per_million: "30.00", effective_from: 2026-12-01, source: https://aistudio.google.com/docs/models/gemini-nano-banana-3}
 
   - {model: google/gemini-omni-1.2-flash, unit: input_tokens, usd_per_million: "1.50", effective_from: 2026-11-05, source: https://ai.google.dev/gemini-api/docs/pricing#gemini-omni-1.2-flash}
   - {model: google/gemini-omni-1.2-flash, unit: output_tokens, usd_per_million: "9.00", effective_from: 2026-11-05, source: https://ai.google.dev/gemini-api/docs/pricing#gemini-omni-1.2-flash}

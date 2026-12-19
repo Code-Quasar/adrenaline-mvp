@@ -46,7 +46,9 @@ class Settings(BaseSettings):
     )
     # Where model inputs and outputs are exchanged with Google: gs://bucket[/prefix]
     gcp_bucket: str | None = None
-    model_request_timeout_ms: int = Field(default=120_000, gt=0)
+    # One request waits for the whole generation: an Omni clip takes 35 s to over 2 min,
+    # and a request given up on may still finish and be billed, unrecorded.
+    model_request_timeout_ms: int = Field(default=600_000, gt=0)
 
     # Reasoning: `llm_model` is the catalog model every reasoning step runs on.
     # It runs live on an OpenAI-compatible endpoint when the URL and key are set

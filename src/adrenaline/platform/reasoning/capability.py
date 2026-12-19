@@ -11,6 +11,7 @@ endpoint; a Gemini reasoner will implement the same port.
 """
 
 import json
+import logging
 import re
 from abc import ABC, abstractmethod
 from dataclasses import dataclass
@@ -77,6 +78,11 @@ class Reasoner(ABC):
     ) -> Reasoned[T]: ...
 
 
+# The model's own reasoning, when its endpoint returns it: for a person watching a
+# run, never read by the engine.
+_thinking = logging.getLogger("adrenaline.reasoning")
+
+
 class ChatReasoner(Reasoner):
     def __init__(self, client: ChatClient) -> None:
         self._client = client
@@ -96,6 +102,11 @@ class ChatReasoner(Reasoner):
             )
             input_tokens += reply.usage.input_tokens
             output_tokens += reply.usage.output_tokens
+            if reply.thinking:
+                _thinking.info(
+                    "thought %s",
+                    json.dumps({"answer": schema.__name__, "thinking": reply.thinking}),
+                )
             if reply.usage.cost_usd is not None:
                 cost = (cost or Decimal(0)) + reply.usage.cost_usd
             try:

@@ -77,6 +77,42 @@ class MediaStep[B, Q: FrozenRequest](Step[B, Rendered]):
         self._models = models
         self._media = media
         self.live = live
+        # At most the model's `max_concurrency` calls in flight at once: a provider refuses
+        # more (Google counts concurrent generations per project).
+        self._slots: dict[str, asyncio.Semaphore] = {}
+
+    async def send(self, call: Call) -> Outcome:
+        reused = call.facts.get("reused")
+        if isinstance(reused, str):
+            return await self._reuse(call, reused)
+        model = self._models.get(call.model_id or self.model_id)
+        slot = self._slots.setdefault(model.id, asyncio.Semaphore(model.max_concurrency))
+        async with slot:
+            return await super().send(call)
+
+    async def _reuse(self, call: Call, key: str) -> Outcome:
+        """An identical request already paid for: its stored file, measured again, at no cost."""
+        extension = Path(key).suffix
+        kind = MediaKind.VIDEO if extension in (".mp4", ".mov", ".webm") else MediaKind.IMAGE
+        with tempfile.TemporaryDirectory() as tmp:
+            local = Path(tmp) / f"reused{extension}"
+            local.write_bytes(await self._media.read_bytes(key))
+            if kind is MediaKind.IMAGE:
+                facts = await probe_image(local)
+                duration_s, has_audio = None, False
+            else:
+                video = await probe(local)
+                facts, duration_s, has_audio = video, video.duration_s, video.has_audio
+        rendered = Rendered(
+            key=key,
+            kind=kind,
+            width=facts.width,
+            height=facts.height,
+            duration_s=duration_s,
+            has_audio=has_audio,
+            attempt_id=call.attempt_id,
+        )
+        return Outcome(OutcomeStatus.SUCCEEDED, probe=facts, value=rendered)
 
     @abstractmethod
     def compile(self, brief: B, model: ModelSpec) -> Q:

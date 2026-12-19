@@ -30,7 +30,7 @@ from adrenaline.platform.providers.google.nano_banana import (
 )
 from adrenaline.platform.providers.google.provider import GoogleProvider
 
-NANO_BANANA_MODEL_ID = "google/gemini-nano-banana-2.1"
+NANO_BANANA_MODEL_ID = "google/gemini-nano-banana-3"
 GENERATE_TIMEOUT_S = 180.0
 
 

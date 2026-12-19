@@ -68,6 +68,29 @@ models:
       # (= $0.113) is used because it is what estimates must not undershoot.
       output_tokens_per_image: {1K: 1120, 2K: 1680, 4K: 3780}
 
+  # The image model in use: on the Gemini platform (our GCP project), the Interactions
+  # API serves Nano Banana 3, not 2.1. Same prices and output tokens per size as 2.1.
+  - id: google/gemini-nano-banana-3
+    provider: google
+    api_model: gemini-nano-banana-3
+    display_name: Nano Banana 3
+    docs_url: https://docs.cloud.google.com/gemini/platform/models/gemini/nano-banana-3
+    capabilities: [image_generation, image_editing]
+    inputs: [text, image]
+    outputs: [image]
+    max_concurrency: 4
+    limits:
+      kind: image
+      aspect_ratios: ["1:1", "1:4", "1:8", "2:3", "3:2", "3:4", "4:1", "4:3", "4:5", "5:4", "8:1", "9:16", "16:9", "21:9"]
+      image_sizes: [1K, 2K, 4K]
+      max_reference_images: 14
+      max_object_references: 10
+      max_character_references: 4
+      # Billed output tokens per image, from the pricing page. The image
+      # generation guide lists 2520 tokens for 4K; the pricing page's 3780
+      # (= $0.113) is used because it is what estimates must not undershoot.
+      output_tokens_per_image: {1K: 1120, 2K: 1680, 4K: 3780}
+
   - id: google/gemini-omni-1.2-flash
     provider: google
     api_model: gemini-omni-1.2-flash

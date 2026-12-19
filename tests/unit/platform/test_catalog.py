@@ -21,6 +21,7 @@ def test_shipped_catalog_loads(catalog: ModelCatalog) -> None:
         "google/gemini-4-hydrogen",
         "google/gemini-4-neon",
         "google/gemini-nano-banana-2.1",
+        "google/gemini-nano-banana-3",
         "google/gemini-omni-1.2-flash",
     }
 
