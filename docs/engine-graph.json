@@ -902,16 +902,41 @@
       "cost": "free",
       "depends_on": [
         "decide.output",
+        "make.edit",
         "plan",
         "platform.assets",
         "platform.generation"
       ],
       "consumes": [
         "CutScene",
-        "EndCardPlan"
+        "EndCardPlan",
+        "Edit"
       ],
       "produces": [
         "Cut"
+      ],
+      "settings": [],
+      "partial": null
+    },
+    {
+      "id": "make.edit",
+      "kind": "capability",
+      "title": "Edit",
+      "summary": "Decides the cut from the scenes as made: trims, transitions, animated titles and the end card's words, checked like every line; the renderer draws it.",
+      "layer": "make",
+      "area": "feature",
+      "parent": "make",
+      "status": "working",
+      "cost": "reasoning",
+      "depends_on": [
+        "decide",
+        "platform.reasoning"
+      ],
+      "consumes": [
+        "EditScene"
+      ],
+      "produces": [
+        "Edit"
       ],
       "settings": [],
       "partial": null
@@ -1736,6 +1761,10 @@
     },
     {
       "source": "make.composition",
+      "target": "make.edit"
+    },
+    {
+      "source": "make.composition",
       "target": "plan"
     },
     {
@@ -1745,6 +1774,14 @@
     {
       "source": "make.composition",
       "target": "platform.generation"
+    },
+    {
+      "source": "make.edit",
+      "target": "decide"
+    },
+    {
+      "source": "make.edit",
+      "target": "platform.reasoning"
     },
     {
       "source": "make.image",
@@ -2000,7 +2037,7 @@
     }
   ],
   "counts": {
-    "working": 38,
+    "working": 39,
     "partial": 4,
     "planned": 29
   }

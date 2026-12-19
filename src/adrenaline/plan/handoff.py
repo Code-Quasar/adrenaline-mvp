@@ -29,6 +29,19 @@ class EndCardPlan(FrozenSchema):
     colour: str | None = Field(default=None, pattern=r"^#[0-9a-fA-F]{6}$")
 
 
+class Cutting(FrozenSchema):
+    """What the editor is told: the edit Decide asked for, the brand, the facts."""
+
+    language: str
+    pacing: str | None = None
+    transitions: str | None = None
+    caption_style: str | None = None
+    brand_name: str | None = None
+    tagline: str | None = None
+    brand_colour: str | None = None
+    product: str = Field(description="The product profile: the only source of facts.")
+
+
 class Finish(FrozenSchema):
     """How the scenes become the files delivered: frames, captions, music, end card."""
 
@@ -37,6 +50,7 @@ class Finish(FrozenSchema):
     captions: bool = True
     music: str | None = Field(default=None, description="The music's mood and energy, in words.")
     end_card: EndCardPlan | None = None
+    cutting: Cutting | None = Field(default=None, description="What the editor works from.")
 
 
 class ProductionPlan(FrozenSchema):

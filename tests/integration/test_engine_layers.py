@@ -90,7 +90,7 @@ async def test_make_keeps_the_same_person_product_and_moment_across_scenes(
     keyframe, *scenes = [
         await harness.recorder.view(actor, item.attempt_id)
         for item in run.ran
-        if item.attempt_id is not None
+        if item.attempt_id is not None and item.node in ("make.image", "make.video")
     ]
     by_prompt = {view.request["text"].split(".")[0]: view for view in scenes}
     roles = {

@@ -8,6 +8,7 @@ from pydantic import Field
 
 from adrenaline.decide.output.schemas import AspectRatio
 from adrenaline.kernel.contract import FrozenSchema, MediaKey
+from adrenaline.make.edit.schemas import Edit
 from adrenaline.plan.handoff import EndCardPlan
 from adrenaline.platform.generation.capability import Rendered
 
@@ -47,6 +48,7 @@ class Cut(FrozenSchema):
     audio: tuple[AudioTrack, ...] = ()
     captions_burned: bool = False
     simulated: bool = False
+    renderer: str = Field(default="ffmpeg", description="What drew it: remotion or ffmpeg.")
 
 
 class CutScene(FrozenSchema):
@@ -74,4 +76,7 @@ class CutBrief(FrozenSchema):
     end_card: EndCardPlan | None = None
     credits: tuple[tuple[MediaKey, str], ...] = Field(
         default=(), description="Each sound effect's credit, by its key."
+    )
+    edit: Edit | None = Field(
+        default=None, description="The editor's cut; None: each scene as planned, cut hard."
     )

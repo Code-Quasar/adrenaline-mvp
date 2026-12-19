@@ -13,6 +13,7 @@ One variant is planned at a time.
 import asyncio
 import logging
 
+from adrenaline.decide import checks
 from adrenaline.decide.handoff import CreativeBrief, Decision
 from adrenaline.decide.script.schemas import Script
 from adrenaline.decide.voice.schemas import Delivery
@@ -22,7 +23,7 @@ from adrenaline.make.layer import MakeLayer
 from adrenaline.make.layer import build as build_make
 from adrenaline.plan.continuity.capability import ContinuityStep
 from adrenaline.plan.continuity.schemas import ContinuityBrief, Identity
-from adrenaline.plan.handoff import Direction, EndCardPlan, Finish, ProductionPlan
+from adrenaline.plan.handoff import Cutting, Direction, EndCardPlan, Finish, ProductionPlan
 from adrenaline.plan.router.capability import MADE_BY, RouterStep
 from adrenaline.plan.router.schemas import Route, RouterBrief
 from adrenaline.plan.storyboard.capability import StoryboardStep
@@ -207,12 +208,25 @@ def finish_of(brief: CreativeBrief, understanding: Understanding) -> Finish:
             colour=colour,
         )
     captions = brief.captions.value.burn_in if brief.captions is not None else True
+    edit = brief.edit.value if brief.edit is not None else None
+    brand = understanding.brand
+    cutting = Cutting(
+        language=understanding.market.language,
+        pacing=edit.pacing if edit else None,
+        transitions=edit.transitions if edit else None,
+        caption_style=brief.captions.value.style if brief.captions is not None else None,
+        brand_name=brand.name if brand else None,
+        tagline=brand.tagline if brand else None,
+        brand_colour=brand.colours[0].hex if brand and brand.colours else None,
+        product=checks.source_text(understanding),
+    )
     return Finish(
         aspect_ratios=output.aspect_ratios,
         resolution=output.resolution,
         captions=captions,
         music=music,
         end_card=end_card,
+        cutting=cutting,
     )
 
 

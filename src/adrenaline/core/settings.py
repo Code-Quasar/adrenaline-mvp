@@ -77,6 +77,9 @@ class Settings(BaseSettings):
     media_root: Path = Path("var/media")
     # Licensed music the engine may score ads with: audio files and a library.yaml.
     music_library: Path = Path("var/library/music")
+    # The Remotion editor that draws the edit (`npm install` in it once); without it,
+    # or without Node, cuts are drawn with ffmpeg.
+    editor_root: Path | None = Path("editor")
     # Most one console generation may cost; the server refuses anything above it.
     console_max_usd: Decimal = Field(default=Decimal("2.00"), gt=0)
     skills_root: Path = Path("skills")
