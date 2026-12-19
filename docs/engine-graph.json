@@ -1581,13 +1581,14 @@
         "platform.assets",
         "platform.catalog",
         "platform.providers",
+        "platform.providers.google",
         "platform.providers.openai_compat",
         "platform.skills"
       ],
       "consumes": [],
       "produces": [],
       "settings": [],
-      "partial": "no tools or images yet; one OpenAI-compatible provider"
+      "partial": "no tools or images yet; Gemini, or any OpenAI-compatible endpoint"
     },
     {
       "id": "platform.skills",
@@ -1904,6 +1905,10 @@
     {
       "source": "platform.reasoning",
       "target": "platform.providers"
+    },
+    {
+      "source": "platform.reasoning",
+      "target": "platform.providers.google"
     },
     {
       "source": "platform.reasoning",

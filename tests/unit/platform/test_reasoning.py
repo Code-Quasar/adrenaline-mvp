@@ -116,13 +116,19 @@ async def test_gives_up_after_two_bad_answers() -> None:
 
 
 def test_runs_offline_without_an_endpoint() -> None:
-    runtime = offline_kernel().get("platform.reasoning", ReasoningRuntime)
+    runtime = offline_kernel(llm_model=MODEL_ID).get("platform.reasoning", ReasoningRuntime)
     assert runtime.reasoner is None
     assert runtime.model_id == MODEL_ID
 
 
+def test_gemini_is_the_default_and_offline_without_a_project() -> None:
+    runtime = offline_kernel().get("platform.reasoning", ReasoningRuntime)
+    assert runtime.model_id == "google/gemini-4-hydrogen"
+    assert runtime.reasoner is None
+
+
 def test_live_with_an_endpoint() -> None:
-    kernel = offline_kernel(llm_base_url="https://llm.test/v1", llm_api_key="k")
+    kernel = offline_kernel(llm_model=MODEL_ID, llm_base_url="https://llm.test/v1", llm_api_key="k")
     assert isinstance(kernel.get("platform.reasoning", ReasoningRuntime).reasoner, ChatReasoner)
 
 

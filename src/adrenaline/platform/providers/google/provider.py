@@ -51,17 +51,20 @@ class GoogleProvider:
         base_url: str | None = None,
         storage_endpoint: str | None = None,
     ) -> None:
-        def client(retry: types.HttpRetryOptions | None) -> genai.Client:
+        def client(retry: types.HttpRetryOptions | None, at: str = location) -> genai.Client:
             return genai.Client(
                 enterprise=True,
                 project=project,
-                location=location,
+                location=at,
                 credentials=credentials,
                 http_options=types.HttpOptions(
                     timeout=timeout_ms, base_url=base_url, retry_options=retry
                 ),
             )
 
+        self._make = client
+        self._location = location
+        self._regional: dict[str, genai.Client] = {}
         self._client = client(None)
         self._billable = client(types.HttpRetryOptions(attempts=1))
         self.storage = CloudStorage(
@@ -72,12 +75,26 @@ class GoogleProvider:
     def client(self) -> AsyncClient:
         return self._client.aio
 
+    def client_at(self, location: str | None) -> AsyncClient:
+        """The retrying client, in another location than the provider's own.
+
+        Models are served per location, and a location's shared capacity can be
+        full while another's is not.
+        """
+        if location is None or location == self._location:
+            return self.client
+        if location not in self._regional:
+            self._regional[location] = self._make(None, location)
+        return self._regional[location].aio
+
     @property
     def billable_client(self) -> AsyncClient:
         return self._billable.aio
 
     async def aclose(self) -> None:
         await self._client.aio.aclose()
+        for regional in self._regional.values():
+            await regional.aio.aclose()
         await self._billable.aio.aclose()
         self._client.close()
         self._billable.close()

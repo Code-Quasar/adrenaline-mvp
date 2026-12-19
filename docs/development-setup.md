@@ -138,10 +138,17 @@ plan mode (run live in preview and produce), recorded in `generation_attempts`
 with its exact request, and its answer is saved as JSON beside the media.
 
 `ADRENALINE_LLM_MODEL` names the catalog model (default
-`featherless/deepseek-v4-pro`, the interim model until Gemini reasoning is
-wired). It runs live when `ADRENALINE_LLM_BASE_URL` and `ADRENALINE_LLM_API_KEY`
-are set in your `.env` (see `.env.example`); without them, steps run only in
-plan mode.
+`google/gemini-4-hydrogen`). A Google model runs on the Gemini platform with the
+same project and credentials as the media models; the answer schema is sent as
+the Interactions `response_format`, and thinking is billed as output.
+`ADRENALINE_LLM_THINKING_LEVEL` (low, medium, high, xhigh; default high) sets
+how hard it thinks, and `ADRENALINE_LLM_LOCATION` where it runs when not
+`ADRENALINE_GCP_LOCATION`: a location's shared capacity can be full (429
+"Resource exhausted") while another's is not, so `us` is a fallback for
+`global`. The interim `featherless/deepseek-v4-pro` still runs on its
+OpenAI-compatible endpoint when `ADRENALINE_LLM_BASE_URL` and
+`ADRENALINE_LLM_API_KEY` are set. Without its provider, steps run only in plan
+mode.
 
 ```bash
 uv run python -m adrenaline.studio.lab product --file page.txt          # a product profile, ~$0.015

@@ -6,7 +6,7 @@ models:
     provider: google
     api_model: gemini-4-hydrogen
     display_name: Gemini 4 Hydrogen
-    docs_url: https://ai.google.dev/gemini-api/docs/models/gemini-4-hydrogen
+    docs_url: https://docs.cloud.google.com/gemini/platform/models/gemini/4-hydrogen
     capabilities: [reasoning, function_calling, structured_output, media_understanding]
     inputs: [text, image, video, audio, document]
     outputs: [text]
@@ -20,7 +20,7 @@ models:
     provider: google
     api_model: gemini-4-neon
     display_name: Gemini 4 Neon
-    docs_url: https://ai.google.dev/gemini-api/docs/models/gemini-4-neon
+    docs_url: https://docs.cloud.google.com/gemini/platform/models/gemini/4-neon
     capabilities: [reasoning, function_calling, structured_output, media_understanding]
     inputs: [text, image, video, audio, document]
     outputs: [text]
@@ -30,8 +30,8 @@ models:
       context_window_tokens: 1048576
       default_max_output_tokens: 65536
 
-  # Interim reasoning model, on Featherless's OpenAI-compatible API, until the
-  # Gemini reasoning models are wired. Limits and prices from GET /v1/models.
+  # The interim reasoning model, on Featherless's OpenAI-compatible API, kept as a
+  # fallback to Gemini. Limits and prices from GET /v1/models.
   - id: featherless/deepseek-v4-pro
     provider: featherless
     api_model: deepseek-v4-pro

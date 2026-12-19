@@ -51,10 +51,18 @@ class Settings(BaseSettings):
     model_request_timeout_ms: int = Field(default=600_000, gt=0)
 
     # Reasoning: `llm_model` is the catalog model every reasoning step runs on.
-    # It runs live on an OpenAI-compatible endpoint when the URL and key are set
-    # (the interim LLM until the Gemini reasoning models are wired); without
-    # them, reasoning steps are quoted and simulated but never sent.
-    llm_model: str = "featherless/deepseek-v4-pro"
+    # A Google model runs on the Gemini platform in our GCP project, with the
+    # project and bucket below. Any other runs on an OpenAI-compatible endpoint
+    # when the URL and key are set. Without its provider, reasoning steps are
+    # quoted and simulated but never sent.
+    llm_model: str = "google/gemini-4-hydrogen"
+    # How hard Gemini thinks: low, medium, high (Google's default) or xhigh.
+    # Thinking is billed as output, so it is most of a reasoning call's cost.
+    llm_thinking_level: Literal["low", "medium", "high", "xhigh"] = "high"
+    # Where Gemini reasons, when not `gcp_location`: models are served per location
+    # (global, us, eu), and one location's shared capacity can be full while another's
+    # is not.
+    llm_location: str | None = None
     llm_base_url: str | None = None
     llm_api_key: SecretStr | None = None
     llm_timeout_s: float = Field(default=300.0, gt=0)

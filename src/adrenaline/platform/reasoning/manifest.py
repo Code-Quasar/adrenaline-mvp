@@ -12,8 +12,9 @@ MANIFEST = CapabilityManifest(
         "platform.assets",
         "platform.catalog",
         "platform.providers",
+        "platform.providers.google",
         "platform.providers.openai_compat",
         "platform.skills",
     ),
-    partial="no tools or images yet; one OpenAI-compatible provider",
+    partial="no tools or images yet; Gemini, or any OpenAI-compatible endpoint",
 )

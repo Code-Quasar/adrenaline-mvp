@@ -6,8 +6,9 @@ its own `ReasoningStep`: its own prompt, schema and version. It is a kernel
 catalog price, simulated in plan mode, recorded in the ledger with its exact
 request, its answer saved as a JSON file, its cost from the tokens billed.
 
-`Reasoner` is the provider port. `ChatReasoner` runs on any OpenAI-compatible
-endpoint; a Gemini reasoner will implement the same port.
+`Reasoner` is the provider port. `GeminiReasoner` (gemini.py) runs on Gemini in our
+GCP project; `ChatReasoner` runs on any OpenAI-compatible endpoint. The catalog
+model's provider picks one.
 """
 
 import json
@@ -80,7 +81,7 @@ class Reasoner(ABC):
 
 # The model's own reasoning, when its endpoint returns it: for a person watching a
 # run, never read by the engine.
-_thinking = logging.getLogger("adrenaline.reasoning")
+thinking_log = logging.getLogger("adrenaline.reasoning")
 
 
 class ChatReasoner(Reasoner):
@@ -103,7 +104,7 @@ class ChatReasoner(Reasoner):
             input_tokens += reply.usage.input_tokens
             output_tokens += reply.usage.output_tokens
             if reply.thinking:
-                _thinking.info(
+                thinking_log.info(
                     "thought %s",
                     json.dumps({"answer": schema.__name__, "thinking": reply.thinking}),
                 )
@@ -257,16 +258,31 @@ def json_text(content: str) -> str:
 
 
 def build(kernel: Kernel) -> ReasoningRuntime:
-    """Always built: without an endpoint, steps can still be quoted and simulated."""
-    client = kernel.optional("platform.providers.openai_compat", ChatClient)
+    """Always built: without a provider for the model, steps can still be quoted and simulated."""
     models = kernel.get("platform.catalog", ModelCatalog)
     model = models.get(kernel.settings.llm_model)
     if Capability.REASONING not in model.capabilities:
         raise ValueError(f"llm_model {model.id} is not a reasoning model")
     return ReasoningRuntime(
         models=models,
-        reasoner=ChatReasoner(client) if client is not None else None,
+        reasoner=_reasoner(kernel, model),
         media=kernel.get("platform.assets", LocalMediaStore),
         model_id=kernel.settings.llm_model,
         skills=kernel.get("platform.skills", SkillLibrary),
     )
+
+
+def _reasoner(kernel: Kernel, model: ModelSpec) -> Reasoner | None:
+    if model.provider == "google":
+        from adrenaline.platform.providers.google.provider import GoogleProvider
+        from adrenaline.platform.reasoning.gemini import GeminiReasoner
+
+        google = kernel.optional("platform.providers.google", GoogleProvider)
+        if google is None:
+            return None
+        settings = kernel.settings
+        return GeminiReasoner(
+            google, thinking_level=settings.llm_thinking_level, location=settings.llm_location
+        )
+    client = kernel.optional("platform.providers.openai_compat", ChatClient)
+    return ChatReasoner(client) if client is not None else None
